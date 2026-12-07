@@ -10,7 +10,7 @@ Running log of notes from the owner, oldest first, with what happened to each.
    - Status: MVP built 2026-12-07 and tested on made-up demo data only. Not installed in any database yet.
 
 ## Open items
-- [ ] Create the public repo `fleetwolf-driver-challenge` and turn on Pages (Randy).
+- [x] Public repo `fleetwolf-driver-challenge` created, pushed and Pages live 2026-12-07.
 - [ ] Install in a test database (fleetwolf2) and check: real rule names, events load, AddInData saves.
 - [ ] Check the Drive item shows up in Geotab Drive and finds the logged-in driver.
 - [ ] Decide price as an add-on per vehicle.
