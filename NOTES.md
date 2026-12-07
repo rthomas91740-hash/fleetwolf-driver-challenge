@@ -8,10 +8,15 @@ Running log of notes from the owner, oldest first, with what happened to each.
    - Decision: build our own from scratch with the same kind of features (weighted rules, leaderboard, medals, challenge dates, driver view in Drive, coach-first list, big screen). No code, screens, name or artwork copied.
 2. **Go-ahead.** "Yes, start MVP."
    - Status: MVP built 2026-12-07 and tested on made-up demo data only. Not installed in any database yet.
+3. **Export and more challenge styles.** "Is there a way to export the challenges. I'd like to also create a few different style challenges.. A Team or Groups challenge. Then a head to head challenge and it creates a schedule similar to maybe baseball or football. a march madness style bracket challenge as well.. I'd like a spot to put the prizes and who is trending towards them.. is there a spot where drivers can track the trending results?"
+   - Status: built 2026-12-07 (version 2), tested on demo data. Several challenges can run at once, in four styles: Individual, Teams (custom or from MyGeotab groups), Head-to-head league (weekly round-robin schedule and league table) and Bracket (seeded knockout, byes for top seeds). Each challenge has prizes, a Prizes tab showing who is on track and closest, a Trends tab, Export CSV, Print and Past results. Drivers get a Drive screen with their matchup or bracket status, a "Prize race" and "My trend".
+4. **Pick the type first.** "You choose the challenge and then set it… like for the bracket, maybe it's a week score at a time."
+   - Status: built. + New challenge now opens on step 1 (pick the type), then step 2 (dates, round length, prizes). Each type starts with sensible defaults. A bracket uses one-week rounds: the higher weekly score moves on.
+5. "Room to grow is huge."
 
 ## Open items
 - [x] Public repo `fleetwolf-driver-challenge` created, pushed and Pages live 2026-12-07.
 - [ ] Install in a test database (fleetwolf2) and check: real rule names, events load, AddInData saves.
 - [ ] Check the Drive item shows up in Geotab Drive and finds the logged-in driver.
 - [ ] Decide price as an add-on per vehicle.
-- [ ] Later ideas: French, team (group) standings, past challenge winners, weekly email to managers.
+- [ ] Later ideas: French, weekly email to managers with the prize race, playoffs after a league season, driver-picked team names, push notification when a matchup flips.

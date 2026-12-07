@@ -1,31 +1,53 @@
 # Fleet Wolf Driver Challenge
 
-A MyGeotab + Geotab Drive add-in that turns a fleet's own safety rules into a driver competition: scores, standings, medals and coaching. Fleet Wolf's own build, made from scratch (not copied from any other product).
+A MyGeotab + Geotab Drive add-in that turns a fleet's own safety rules into driver competitions: scores, standings, leagues, brackets, prizes and coaching. Fleet Wolf's own build, made from scratch (not copied from any other product).
 
-## What it does
-- **Leaderboard (MyGeotab):** challenge banner with days left, fleet KPIs, a gold/silver/bronze podium and the full standings with score, change, miles, events and badges ("Clean sheet", "Most improved").
-- **Needs attention (MyGeotab):** who to coach first, why they were flagged, the one rule to coach on, and a talking point.
-- **Driver detail:** click anyone for their score ring, rank, focus, score by rule and latest events.
-- **Big screen:** full-screen podium + top 13 for a TV in the dispatch room. Refreshes every 5 minutes. Esc to exit.
-- **Driver view (Geotab Drive):** "You are #4 of 13", score ring, medals, "Focus" (the habit worth the most points) and the top drivers, with their own row shown as "You".
-- **Challenge settings:** name, dates (week / month / quarter shortcuts), which rules count and their weights (must total 100), score by driver or vehicle, points per event, miles needed to be ranked, and names shown as full, first name + initial, or anonymous (separately for the big screen).
+## Challenge types
+Pick the type first (**+ New challenge**, step 1), then set dates, round length and prizes (step 2). Several challenges can run at once.
+- **Individual:** every driver for themselves; highest score wins.
+- **Teams:** custom teams or teams made from MyGeotab groups. Team score uses all members' miles and events together.
+- **Head-to-head league:** a round-robin schedule like a season (one round per week by default). The higher score that round wins the matchup. League table with W-L-T, win %, average round score and streak.
+- **Bracket:** seeded knockout, March Madness style. One round per week by default; the higher weekly score moves on, ties go to the better seed. Top seeds get byes. Size: everyone, or top 4 / 8 / 16 / 32 / 64. The end date is set by the number of rounds.
+- Head-to-head and bracket can be played by drivers or by teams. Entrants are drawn and seeded automatically when the challenge starts, from the scores just before it.
+
+## Manager screens (MyGeotab)
+- **Standings / League table / Bracket** for the selected challenge, with podium, medals, badges ("Clean sheet", "Most improved") and a trend line per entrant.
+- **Schedule** (league): every round's matchups and results.
+- **Trends:** each entrant's score by round, overall score and momentum ("Rising", "Steady", "Falling"), hottest first.
+- **Prizes:** each prize, who is on track now and who is closest, with their trend. "Save results" stores winners in **Past results**.
+- **Needs attention:** which drivers to coach first, and why.
+- **Challenge settings:** style, name, dates, round length, players, bracket size, prizes. Duplicate or delete.
+- **Scoring & teams:** rules and weights, points per event, miles per week to be ranked, how names show, and team setup.
+- **Export CSV** (standings, rule counts, weekly scores, league schedule, bracket, prizes), **Print**, and **Big screen** for a dispatch TV.
+
+## Driver screen (Geotab Drive: "My Driver Score")
+- Chips to switch between running challenges.
+- Their own score, rank and medals. For a league: this week's matchup (you vs opponent, live scores), record, streak and next opponent. For a bracket: still in or knocked out, and the current matchup. For teams: the team's rank, plus how the driver's own score helps the team.
+- **Prize race:** where they stand for every prize ("1.5 points behind 3rd", "0.1 to go for 95").
+- **My trend:** score each round, momentum, the one habit to focus on, and score by rule.
+- Standings, league table or bracket, with their own row highlighted as "You".
+
+## Prize types
+Finishing place (or champion / runner-up for a bracket) · Score at or above a number · Most improved · Clean sheet (no events) · Best score each round ("Driver of the week").
 
 ## How the score works
 - Everyone starts at 100.
 - For each picked rule: events per 100 miles × points per event (default 20) is taken off that rule's 100, never below 0.
 - Each rule counts by its weight share. Example: speeding 30%, 1 speeding event per 100 mi → speeding scores 80 → costs 6 points overall.
-- Anyone under the miles minimum (default 50) is listed but not ranked.
-- "Change" compares with the same number of days just before the challenge.
+- To be ranked you need the miles-per-week minimum (default 50) for the time covered. In a round you don't reach it, you have no score and lose that matchup.
+- "Change" compares with the period just before the challenge. "Momentum" compares the last 7 days with the whole challenge.
 
 ## Data used (read only)
-`Rule`, `User`, `Device`, `ExceptionEvent` (one search per picked rule), `Trip` (miles). Settings are saved in the database as `AddInData` (id `atVux1KFyQAqLJ7lZr-WI-A`) so everyone sees the same challenge. If the user can't write AddInData, settings fall back to that browser.
+`Rule`, `User`, `Device`, `Group`, `ExceptionEvent` (one search per picked rule), `Trip` (miles). Saved data lives in the database as `AddInData` (id `atVux1KFyQAqLJ7lZr-WI-A`): one record for scoring and teams, one per challenge, and one per saved result. Everyone in the database sees the same challenges. If the user can't write AddInData, saved data falls back to that browser.
 
 ## Install
-1. Create a **public** GitHub repo `fleetwolf-driver-challenge`, add `index.html`, turn on GitHub Pages (main branch, root).
+1. Public GitHub repo `fleetwolf-driver-challenge`, GitHub Pages on (main, root). Live at https://rthomas91740-hash.github.io/fleetwolf-driver-challenge/index.html
 2. MyGeotab: Administration → System → System Settings → Add-Ins → New Add-In, paste `addin-config.json`, save, refresh. Hard refresh (Ctrl+F5) after any push; Pages caches about 10 minutes.
-3. Drive: the second item (`DriveAppLink/`) adds "My Driver Score" to Geotab Drive. Drivers need a clearance that can read exception events and trips for the leaderboard to fill in.
+3. Drive: the second item (`DriveAppLink/`) adds "My Driver Score" to Geotab Drive. Drivers need a clearance that can read exception events and trips for the leaderboards to fill in.
 
 ## Local preview (made-up data only)
 `node demo/preview-server.js`, then:
 - Manager: http://127.0.0.1:8801/?demo=1
 - Driver: http://127.0.0.1:8801/?demo=1&view=driver
+
+The demo has one challenge of each type.

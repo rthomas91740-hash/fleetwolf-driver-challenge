@@ -10,25 +10,23 @@
   <div class="fw-head">
     <div>
       <h1 id="fw-title">Driver Challenge</h1>
-      <p class="sub" id="fw-sub">Safe-driving scores, standings and medals from your own MyGeotab rules.</p>
+      <p class="sub" id="fw-sub">Safe-driving challenges, standings, prizes and medals from your own MyGeotab rules.</p>
     </div>
-    <div class="fw-bar" id="fw-mgr-bar">
-      <button type="button" id="fw-refresh">Refresh</button>
-      <button type="button" id="fw-big" class="primary">Big screen</button>
+    <div class="fw-bar fw-noprint" id="fw-mgr-bar">
+      <label>Challenge<select id="fw-pick"></select></label>
+      <button type="button" data-act="new">+ New challenge</button>
+      <button type="button" data-act="refresh">Refresh</button>
+      <button type="button" data-act="csv">Export CSV</button>
+      <button type="button" data-act="print">Print</button>
+      <button type="button" data-act="big" class="primary">Big screen</button>
     </div>
   </div>
 
-  <div class="fw-tabs" id="fw-tabs">
-    <button type="button" data-tab="board" class="on">Leaderboard</button>
-    <button type="button" data-tab="attn">Needs attention</button>
-    <button type="button" data-tab="settings">Challenge settings</button>
-  </div>
+  <div class="fw-chips fw-noprint" id="fw-chips" hidden></div>
+  <div class="fw-tabs fw-noprint" id="fw-tabs"></div>
   <p class="fw-status" id="fw-status" role="status"></p>
 
-  <section id="v-board"></section>
-  <section id="v-attn" hidden></section>
-  <section id="v-settings" hidden></section>
-  <section id="v-driver" hidden></section>
+  <section id="fw-view"></section>
   <div id="fw-detail" class="fw-drawer" hidden></div>
   <div id="fw-screen" class="fw-screen" hidden></div>
 
@@ -65,22 +63,28 @@ window.fwChalEnsureStyle = function () {
     '#fwChal h1,#fwChal h2,#fwChal h3,#fwChal p{margin:0}',
     '#fwChal h1{font-size:22px;font-weight:650}',
     '#fwChal h2{font-size:15px;font-weight:650;margin-bottom:10px}',
+    '#fwChal h3{font-size:13px;font-weight:650;margin-bottom:6px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}',
     '#fwChal .sub{color:var(--muted);font-size:13px}',
     '#fwChal button,#fwChal select,#fwChal input{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:5px 10px}',
     '#fwChal button{cursor:pointer}',
     '#fwChal button:hover{border-color:var(--blue)}',
     '#fwChal button.primary{background:var(--blue);color:#032033;border-color:var(--blue);font-weight:650}',
+    '#fwChal button.danger{color:var(--bad)}',
+    '#fwChal button.sm{min-height:28px;padding:2px 9px;font-size:12px}',
     '#fwChal input[type=date]{color-scheme:dark}',
-    '#fwChal input[type=number]{width:80px}',
+    '#fwChal input[type=number]{width:84px}',
     '#fwChal label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}',
+    '#fw-pick{min-width:240px}',
     '.fw-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}',
     '.fw-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}',
-    '.fw-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}',
-    '.fw-tabs button.on{border-color:var(--blue);color:var(--blue)}',
+    '.fw-tabs,.fw-chips{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}',
+    '.fw-tabs button.on,.fw-chips button.on{border-color:var(--blue);color:var(--blue)}',
     '.fw-status{color:var(--muted);font-size:13px;min-height:20px;margin-bottom:10px}',
     '.fw-status.err{color:var(--bad)}',
-    '.fw-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}',
-    '.fw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px}',
+    '.fw-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0;margin-bottom:14px}',
+    '.fw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}',
+    '.fw-grid>.fw-card{margin-bottom:0}',
+    '.fw-grid{margin-bottom:14px}',
     '.fw-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}',
     '.fw-kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}',
     '.fw-kpi b{display:block;font-size:26px;font-weight:650;line-height:1.2}',
@@ -90,14 +94,16 @@ window.fwChalEnsureStyle = function () {
     '.fw-banner .days{font-size:13px;color:var(--muted)}',
     '.fw-prog{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:6px;min-width:220px}',
     '.fw-prog i{display:block;height:100%;background:var(--blue)}',
-    /* podium */
+    '.fw-type{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:rgba(0,168,232,.18);color:var(--blue);margin-right:8px;vertical-align:middle}',
+    /* podium + medals */
     '.fw-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:12px;margin-bottom:14px}',
-    '.fw-step{background:var(--paper);border:1px solid var(--line);border-radius:14px 14px 6px 6px;padding:16px 12px;text-align:center;cursor:pointer}',
+    '.fw-step{background:var(--paper);border:1px solid var(--line);border-radius:14px 14px 6px 6px;padding:16px 12px;text-align:center}',
+    '.fw-step[data-id]{cursor:pointer}',
     '.fw-step.p1{padding-top:26px;border-color:rgba(242,193,78,.55);box-shadow:0 0 30px rgba(242,193,78,.12)}',
     '.fw-step .nm{font-weight:650;font-size:15px;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.fw-step .sc{font-size:28px;font-weight:700;line-height:1.1}',
     '.fw-step .mi{font-size:12px;color:var(--muted)}',
-    '.fw-medal{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;font-weight:800;font-size:18px;color:#1d1405;position:relative}',
+    '.fw-medal{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;font-weight:800;font-size:18px;color:#1d1405;flex:none}',
     '.fw-medal.g{background:radial-gradient(circle at 35% 30%,#fff3c4,var(--gold) 55%,#a87a17)}',
     '.fw-medal.s{background:radial-gradient(circle at 35% 30%,#fff,var(--silv) 55%,#7d858e)}',
     '.fw-medal.b{background:radial-gradient(circle at 35% 30%,#ffe0c4,var(--bronze) 55%,#7b4620)}',
@@ -108,9 +114,10 @@ window.fwChalEnsureStyle = function () {
     'table.fw th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}',
     'table.fw td{padding:7px 8px;border-bottom:1px solid rgba(36,70,93,.55);vertical-align:middle}',
     'table.fw td.n,table.fw th.n{text-align:right;font-variant-numeric:tabular-nums}',
-    'table.fw tr.click{cursor:pointer}',
-    'table.fw tr.click:hover td{background:rgba(0,168,232,.06)}',
+    'table.fw tr[data-id]{cursor:pointer}',
+    'table.fw tr[data-id]:hover td{background:rgba(0,168,232,.06)}',
     'table.fw tr.me td{background:rgba(0,168,232,.13)}',
+    'table.fw td.win{font-weight:700;color:var(--good)}',
     '.fw-scroll{max-height:560px;overflow:auto}',
     '.fw-meter{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:70px}',
     '.fw-meter i{display:block;height:100%;border-radius:4px}',
@@ -123,6 +130,7 @@ window.fwChalEnsureStyle = function () {
     '.up{color:var(--good)}.down{color:var(--bad)}',
     '.fw-note{font-size:12px;color:var(--muted);margin-top:8px}',
     '.fw-empty{color:var(--muted);padding:14px 0}',
+    '.fw-spark{display:block}',
     /* score ring */
     '.fw-ring{--v:0;--c:var(--blue);width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--v)*1%),rgba(255,255,255,.07) 0);display:grid;place-items:center;flex:none}',
     '.fw-ring>div{width:118px;height:118px;border-radius:50%;background:var(--paper);display:grid;place-items:center;text-align:center}',
@@ -132,23 +140,64 @@ window.fwChalEnsureStyle = function () {
     '.fw-focus{border-left:4px solid var(--warn);background:var(--soft);border-radius:8px;padding:10px 12px;margin-top:10px}',
     '.fw-focus b{color:var(--warn)}',
     '.fw-rule-row{display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 70px;gap:10px;align-items:center;padding:5px 0;font-size:13px}',
+    /* head-to-head */
+    '.fw-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;text-align:center}',
+    '.fw-vs .side{background:var(--soft);border-radius:12px;padding:14px}',
+    '.fw-vs .side.lead{outline:2px solid var(--good)}',
+    '.fw-vs .side b{display:block;font-size:30px;line-height:1.1}',
+    '.fw-vs .side span{font-size:13px;color:var(--muted)}',
+    '.fw-vs .x{font-weight:800;color:var(--muted)}',
+    '.fw-round{margin-bottom:14px}',
+    '.fw-round-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}',
+    /* bracket */
+    '.fw-bracket{display:flex;gap:18px;overflow-x:auto;padding-bottom:8px}',
+    '.fw-bcol{display:flex;flex-direction:column;justify-content:space-around;gap:10px;min-width:210px;flex:1}',
+    '.fw-bcol h3{text-align:center}',
+    '.fw-match{background:var(--soft);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}',
+    '.fw-match.live{border-color:var(--blue)}',
+    '.fw-match .r{display:grid;grid-template-columns:24px 1fr 48px;gap:6px;padding:6px 8px;align-items:center}',
+    '.fw-match .r+.r{border-top:1px solid var(--line)}',
+    '.fw-match .r.w{background:rgba(109,240,178,.10);font-weight:650}',
+    '.fw-match .r.l{opacity:.55}',
+    '.fw-match .r.me{box-shadow:inset 3px 0 0 var(--blue)}',
+    '.fw-match .seed{color:var(--muted);font-size:11px;text-align:center}',
+    '.fw-match .s{text-align:right;font-variant-numeric:tabular-nums}',
+    '.fw-champ{text-align:center;padding:16px;border:1px solid rgba(242,193,78,.55);border-radius:12px;background:rgba(242,193,78,.06)}',
+    /* prizes */
+    '.fw-prizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}',
+    '.fw-prize{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px}',
+    '.fw-prize .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}',
+    '.fw-prize .what{font-size:16px;font-weight:700;color:var(--gold)}',
+    '.fw-prize .how{font-size:12px;color:var(--muted)}',
+    '.fw-prize ul{list-style:none;margin:8px 0 0;padding:0}',
+    '.fw-prize li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(36,70,93,.6);font-size:13px}',
+    '.fw-prize li span:last-child{color:var(--muted);text-align:right}',
+    '.fw-prize li.me{color:var(--blue);font-weight:650}',
     /* settings */
+    '.fw-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}',
+    '.fw-typecard{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-align:left}',
+    '.fw-typecard.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}',
+    '.fw-typecard b{display:block;font-size:14px;margin-bottom:3px}',
+    '.fw-typecard span{font-size:12px;color:var(--muted)}',
     '.fw-rules{display:grid;gap:6px}',
     '.fw-rules .r{display:grid;grid-template-columns:22px 1fr 90px;gap:10px;align-items:center;background:var(--soft);border-radius:8px;padding:6px 10px}',
     '.fw-rules .r input[type=checkbox]{min-height:0;width:16px;height:16px}',
+    '.fw-prow{display:grid;grid-template-columns:170px 90px 1fr auto;gap:8px;align-items:center;margin-bottom:6px}',
+    '.fw-trow{display:grid;grid-template-columns:1fr 200px;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid rgba(36,70,93,.5)}',
     '.fw-total{font-weight:650}.fw-total.bad{color:var(--bad)}.fw-total.ok{color:var(--good)}',
-    /* drawer */
+    '.fw-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;max-height:220px;overflow:auto;margin:8px 0}',
+    '#fwChal .fw-checks label{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13px}',
+    '#fwChal .fw-checks input{min-height:0}',
+    /* drawer + big screen */
     '.fw-drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--paper);border-left:1px solid var(--line);box-shadow:-20px 0 40px rgba(0,0,0,.45);padding:20px;overflow:auto;z-index:20}',
     '.fw-x{float:right}',
-    /* big screen */
     '.fw-screen{position:fixed;inset:0;z-index:30;background:radial-gradient(1200px 700px at 50% -10%,#0d3554,var(--night) 60%);padding:3vh 4vw;overflow:auto;color:var(--ink)}',
     '.fw-screen h1{font-size:clamp(28px,3.4vw,56px)!important;text-align:center}',
-    '.fw-screen .sub{text-align:center;font-size:clamp(14px,1.4vw,22px)!important}',
-    '.fw-screen .fw-podium{max-width:1100px;margin:3vh auto}',
+    '.fw-screen>.sub{text-align:center;font-size:clamp(14px,1.4vw,22px)!important;margin-bottom:2vh}',
+    '.fw-screen .fw-podium,.fw-screen .fw-card,.fw-screen table.fw{max-width:1200px;margin-left:auto;margin-right:auto}',
     '.fw-screen .fw-step .sc{font-size:clamp(28px,3vw,52px)}',
     '.fw-screen .fw-step .nm{font-size:clamp(16px,1.6vw,26px)}',
-    '.fw-screen table.fw{font-size:clamp(14px,1.4vw,22px);max-width:1100px;margin:0 auto}',
-    '.fw-screen table.fw th{font-size:clamp(12px,1vw,16px)}',
+    '.fw-screen table.fw{font-size:clamp(14px,1.4vw,22px)}',
     '.fw-screen .fw-x{position:absolute;top:16px;right:16px}',
     /* footer */
     '.fw-sig{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px 24px;flex-wrap:wrap}',
@@ -157,7 +206,8 @@ window.fwChalEnsureStyle = function () {
     '.fw-sig-links{display:flex;gap:8px 20px;flex-wrap:wrap}',
     '.fw-sig-links a{color:var(--blue);font-weight:600;font-size:13px;text-decoration:none}',
     '.fw-sig-links a:hover{text-decoration:underline}',
-    '@media (max-width:640px){#fwChal{padding:14px}.fw-podium{grid-template-columns:1fr}.fw-step.p1{order:-1}.fw-hero{justify-content:center}}'
+    '@media (max-width:640px){#fwChal{padding:14px}.fw-podium{grid-template-columns:1fr}.fw-step.p1{order:-1}.fw-hero{justify-content:center}.fw-prow{grid-template-columns:1fr 1fr}.fw-vs{grid-template-columns:1fr}}',
+    '@media print{#fwChal{background:#fff;color:#000;--paper:#fff;--soft:#f3f6f8;--ink:#000;--muted:#444;--line:#ccc;max-width:none;padding:0}.fw-noprint,#fw-detail,#fw-screen,.fw-status{display:none!important}.fw-scroll{max-height:none;overflow:visible}.fw-banner{background:#eef5fa}.fw-card{break-inside:avoid}}'
   ].join('\n');
   host.insertBefore(style, host.firstChild);
 };
@@ -166,8 +216,21 @@ window.fwChalEnsureStyle();
 (function () {
   'use strict';
   var DAY = 86400000, KM_TO_MI = 0.621371;
-  // Fixed id for this add-in's saved settings (AddInData). Not a secret.
+  // Fixed id for this add-in's saved data (AddInData). Not a secret.
   var ADDIN_ID = 'atVux1KFyQAqLJ7lZr-WI-A';
+  var TYPES = {
+    individual: { label: 'Individual', desc: 'Every driver for themselves. Highest score wins.' },
+    teams: { label: 'Teams', desc: 'Groups or custom teams. Team score uses all members\' miles and events.' },
+    h2h: { label: 'Head-to-head league', desc: 'A weekly schedule like a season. Beat your opponent\'s score that round to win.' },
+    bracket: { label: 'Bracket', desc: 'Seeded knockout, March Madness style. Win your round to move on.' }
+  };
+  var PRIZE_KINDS = {
+    place: 'Finishing place',
+    threshold: 'Score at or above',
+    improved: 'Most improved',
+    clean: 'Clean sheet (no events)',
+    weekly: 'Best score each round'
+  };
   // Stock MyGeotab rules suggested on first run, with starting weights (total 100).
   var SUGGESTED = [
     { id: 'RulePostedSpeedingId', w: 30, alt: /speed/i },
@@ -186,23 +249,49 @@ window.fwChalEnsureStyle();
     [/idl/i, 'Shut the engine off when parked or waiting more than a few minutes.']
   ];
 
-  var api = null, isDrive = false, driveState = null, view = 'board';
-  var settings = null, settingsRecId = null, data = null, loading = false, screenTimer = null;
+  var api = null, isDrive = false, driveState = null, meId = null;
+  var S = { settings: null, defs: [], results: [], rec: { settings: null, defs: {}, results: {} }, mode: 'db' };
+  var meta = null, rawCache = {}, R = null, curId = null, tab = 'standings', editDef = null, loading = false, screenTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- helpers ----------
   function status(text, err) { var s = $('fw-status'); s.textContent = text || ''; s.className = 'fw-status' + (err ? ' err' : ''); }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function fmt(n, d) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: d == null ? 0 : d }); }
+  function fmt(n, d) { return n == null || isNaN(n) ? '—' : Number(n).toLocaleString(undefined, { maximumFractionDigits: d == null ? 0 : d }); }
   function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function parseDay(v, end) { var p = String(v).split('-'); return new Date(+p[0], +p[1] - 1, +p[2] + (end ? 1 : 0)); }
   function when(iso) { return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   function niceDay(d) { return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function shortDay(d) { return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  function uid(p) { return (p || 'c') + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function scoreColor(s) { return s == null ? 'var(--silver)' : s >= 90 ? 'var(--good)' : s >= 75 ? 'var(--blue)' : s >= 60 ? 'var(--warn)' : 'var(--bad)'; }
   function tipFor(name) { for (var i = 0; i < TIPS.length; i++) if (TIPS[i][0].test(name)) return TIPS[i][1]; return 'Review these events with the driver and agree on one change.'; }
+  function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   function medal(rank, small) {
     if (!rank || rank > 3) return '';
     return '<span class="fw-medal ' + ['g', 's', 'b'][rank - 1] + (small ? ' sm' : '') + '" title="' + ['Gold', 'Silver', 'Bronze'][rank - 1] + '">' + rank + '</span>';
+  }
+  function arrow(v, suffix) {
+    if (v == null) return '<span class="pill mute">new</span>';
+    if (v >= 0.05) return '<span class="up">▲ ' + fmt(v, 1) + (suffix || '') + '</span>';
+    if (v <= -0.05) return '<span class="down">▼ ' + fmt(-v, 1) + (suffix || '') + '</span>';
+    return '—';
+  }
+  function trendPill(m) {
+    if (m == null) return '';
+    if (m >= 2) return '<span class="pill good">Rising</span>';
+    if (m <= -2) return '<span class="pill bad">Falling</span>';
+    return '<span class="pill mute">Steady</span>';
+  }
+  function spark(vals, w, h) {
+    w = w || 120; h = h || 28;
+    var pts = vals.map(function (v, i) { return v == null ? null : [i, v]; }).filter(Boolean);
+    if (!pts.length) return '<span class="sub">—</span>';
+    var lo = Math.min(60, Math.min.apply(null, pts.map(function (p) { return p[1]; })) - 5), hi = 100, n = Math.max(1, vals.length - 1);
+    var xy = pts.map(function (p) { return [(p[0] / n) * (w - 6) + 3, h - 3 - ((p[1] - lo) / (hi - lo)) * (h - 6)]; });
+    var last = xy[xy.length - 1], col = scoreColor(pts[pts.length - 1][1]);
+    return '<svg class="fw-spark" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><polyline fill="none" stroke="' + col + '" stroke-width="2" points="' + xy.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3" fill="' + col + '"/></svg>';
   }
 
   function call(method, params) {
@@ -213,7 +302,7 @@ window.fwChalEnsureStyle();
   function getSession() { return new Promise(function (res) { if (api.getSession) api.getSession(function (s) { res(s || {}); }); else res({}); }); }
 
   // Pull a type window by window; split any window that hits the limit.
-  function fetchRange(typeName, extraSearch, from, to, onProgress) {
+  function fetchRange(typeName, extraSearch, from, to) {
     var LIMIT = 5000, out = [], windows = [], STEP = 7 * DAY;
     for (var t = from.getTime(); t < to.getTime(); t += STEP) windows.push([t, Math.min(t + STEP, to.getTime())]);
     function one(w) {
@@ -226,122 +315,181 @@ window.fwChalEnsureStyle();
         out.push.apply(out, rows);
       });
     }
-    var done = 0;
-    return windows.reduce(function (p, w) {
-      return p.then(function () { return one(w); }).then(function () { done++; if (onProgress) onProgress(done, windows.length); });
-    }, Promise.resolve()).then(function () {
+    return windows.reduce(function (p, w) { return p.then(function () { return one(w); }); }, Promise.resolve()).then(function () {
       var seen = {}; return out.filter(function (r) { if (!r.id) return true; if (seen[r.id]) return false; seen[r.id] = 1; return true; });
     });
   }
 
-  // ---------- settings (saved in the database with AddInData; falls back to this browser) ----------
+  // ---------- saved data: settings, challenges, past results (AddInData; falls back to this browser) ----------
   function defaultSettings() {
-    var now = new Date();
     return {
-      version: 1,
-      challenge: { name: now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + ' Challenge', start: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), end: ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)) },
-      rules: [], // [{id, name, weight}]
-      penalty: 20,   // points lost per event per 100 miles
-      minMiles: 50,  // miles needed to be ranked
-      scoreBy: 'driver', // driver | vehicle
-      names: 'full', // full | initials | anon  (leaderboard in MyGeotab and Drive)
-      screenNames: 'initials' // names on the big screen
+      version: 2, rules: [], penalty: 20, minMilesWeek: 50, scoreBy: 'driver', names: 'full', screenNames: 'initials',
+      teams: [] // [{id, name, members:[driver or vehicle ids]}]
     };
   }
-  var localKey = function () { return 'fwChalSettings:' + (window.__fwDb || 'db'); };
-  async function loadSettings() {
-    var s = null;
+  function monthDef() {
+    var now = new Date();
+    return {
+      id: uid('c'), type: 'individual', who: 'individuals', name: now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + ' Challenge',
+      start: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), end: ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+      roundDays: 7, bracketSize: 'all', entrants: [], prizes: []
+    };
+  }
+  // Starting point for a new challenge of each type. Everything can be changed in step 2.
+  function typeDefaults(type) {
+    var d = monthDef(), n = new Date();
+    var monday = new Date(n.getFullYear(), n.getMonth(), n.getDate() + ((8 - n.getDay()) % 7 || 7));
+    d.type = type; d.roundDays = 7;
+    if (type === 'teams') d.name = 'Team Challenge · ' + d.name.replace(' Challenge', '');
+    if (type === 'h2h') { d.name = 'Head-to-Head League'; d.start = ymd(monday); d.end = ymd(new Date(monday.getTime() + 56 * DAY - DAY)); }
+    if (type === 'bracket') { d.name = 'Bracket Challenge'; d.start = ymd(monday); d.bracketSize = '8'; d.end = ymd(new Date(monday.getTime() + 21 * DAY - DAY)); }
+    if (type === 'h2h' || type === 'individual' || type === 'teams') d.prizes = [];
+    return d;
+  }
+  function localKey() { return 'fwChalStore:' + (window.__fwDb || 'db'); }
+  function persistLocal() { try { localStorage.setItem(localKey(), JSON.stringify({ settings: S.settings, defs: S.defs, results: S.results })); } catch (e) { } }
+  async function loadStore() {
+    S.defs = []; S.results = []; S.rec = { settings: null, defs: {}, results: {} };
+    var set = null;
     try {
       var recs = await call('Get', { typeName: 'AddInData', search: { addInId: ADDIN_ID } });
-      var rec = (recs || []).find(function (r) { return r.details && r.details.fwChallenge; });
-      if (rec) { settingsRecId = rec.id; s = rec.details.fwChallenge; }
-    } catch (e) { /* no AddInData access: use this browser */ }
-    if (!s) { try { s = JSON.parse(localStorage.getItem(localKey()) || 'null'); } catch (e) { } }
-    settings = Object.assign(defaultSettings(), s || {});
-  }
-  async function saveSettings() {
-    var details = { fwChallenge: settings };
-    try { localStorage.setItem(localKey(), JSON.stringify(settings)); } catch (e) { }
-    if (settingsRecId) {
-      await call('Set', { typeName: 'AddInData', entity: { id: settingsRecId, addInId: ADDIN_ID, groups: [{ id: 'GroupCompanyId' }], details: details } });
-    } else {
-      settingsRecId = await call('Add', { typeName: 'AddInData', entity: { addInId: ADDIN_ID, groups: [{ id: 'GroupCompanyId' }], details: details } });
+      S.mode = 'db';
+      (recs || []).forEach(function (r) {
+        var d = r.details || {};
+        if (d.fwChallenge) { set = d.fwChallenge; S.rec.settings = r.id; }
+        else if (d.fwChallengeDef) { S.defs.push(d.fwChallengeDef); S.rec.defs[d.fwChallengeDef.id] = r.id; }
+        else if (d.fwChallengeResult) { S.results.push(d.fwChallengeResult); S.rec.results[d.fwChallengeResult.id] = r.id; }
+      });
+    } catch (e) {
+      S.mode = 'local';
+      try { var l = JSON.parse(localStorage.getItem(localKey()) || 'null'); if (l) { set = l.settings; S.defs = l.defs || []; S.results = l.results || []; } } catch (e2) { }
     }
+    S.settings = Object.assign(defaultSettings(), set || {});
+    // Version 1 kept one challenge inside the settings.
+    if (S.settings.challenge) {
+      if (!S.defs.length) S.defs.push(Object.assign(monthDef(), { name: S.settings.challenge.name, start: S.settings.challenge.start, end: S.settings.challenge.end }));
+      delete S.settings.challenge;
+    }
+    if (S.settings.minMiles != null) { delete S.settings.minMiles; }
+    S.defs.forEach(function (d) { d.prizes = d.prizes || []; d.entrants = d.entrants || []; d.roundDays = d.roundDays || 7; d.who = d.who || 'individuals'; });
+  }
+  async function saveRec(kind, obj) {
+    var key = { settings: 'fwChallenge', def: 'fwChallengeDef', result: 'fwChallengeResult' }[kind];
+    var details = {}; details[key] = obj;
+    persistLocal();
+    if (S.mode !== 'db') return 'local';
+    var id = kind === 'settings' ? S.rec.settings : S.rec[kind + 's'][obj.id];
+    var entity = { addInId: ADDIN_ID, groups: [{ id: 'GroupCompanyId' }], details: details };
+    if (id) { entity.id = id; await call('Set', { typeName: 'AddInData', entity: entity }); }
+    else {
+      id = await call('Add', { typeName: 'AddInData', entity: entity });
+      if (kind === 'settings') S.rec.settings = id; else S.rec[kind + 's'][obj.id] = id;
+    }
+    return 'db';
+  }
+  async function removeRec(kind, objId) {
+    persistLocal();
+    var id = S.rec[kind + 's'][objId];
+    if (S.mode === 'db' && id) { await call('Remove', { typeName: 'AddInData', entity: { id: id } }); delete S.rec[kind + 's'][objId]; }
   }
 
-  // ---------- data ----------
+  // ---------- MyGeotab data ----------
   function userName(u) { var n = [u.firstName, u.lastName].filter(Boolean).join(' '); return n || u.name || u.id; }
-
-  async function loadData() {
-    var start = parseDay(settings.challenge.start), end = parseDay(settings.challenge.end, true);
-    var now = new Date(); var stop = end > now ? now : end;
-    if (stop <= start) throw new Error('The challenge has not started yet (starts ' + niceDay(start) + ').');
-    var len = stop - start, prevStart = new Date(start.getTime() - len);
-
+  async function loadMeta() {
     status('Loading rules, drivers and vehicles…');
     var got = await Promise.all([
       call('Get', { typeName: 'Rule' }).catch(function () { return []; }),
       call('Get', { typeName: 'User', search: { isDriver: true } }).catch(function () { return []; }),
-      call('Get', { typeName: 'Device' }).catch(function () { return []; })
+      call('Get', { typeName: 'Device' }).catch(function () { return []; }),
+      call('Get', { typeName: 'Group' }).catch(function () { return []; })
     ]);
-    var rules = got[0], users = got[1], devices = got[2];
-    var ruleMap = {}; rules.forEach(function (r) { ruleMap[r.id] = r; });
-    var names = {}; users.forEach(function (u) { names[u.id] = userName(u); });
-    var vnames = {}; devices.forEach(function (d) { vnames[d.id] = d.name || d.id; });
-
+    var m = { rules: got[0], users: got[1], devices: got[2], groups: got[3], ruleMap: {}, names: {}, vnames: {}, gnames: {} };
+    m.rules.forEach(function (r) { m.ruleMap[r.id] = r; });
+    m.users.forEach(function (u) { m.names[u.id] = userName(u); });
+    m.devices.forEach(function (d) { m.vnames[d.id] = d.name || d.id; });
+    m.groups.forEach(function (g) { m.gnames[g.id] = g.name || g.id; });
+    meta = m;
     // First run: suggest the stock safety rules this database has.
-    if (!settings.rules.length) {
-      settings.rules = SUGGESTED.map(function (sg) {
-        var r = ruleMap[sg.id] || rules.find(function (x) { return sg.alt.test(x.name || ''); });
+    if (!S.settings.rules.length) {
+      S.settings.rules = SUGGESTED.map(function (sg) {
+        var r = m.ruleMap[sg.id] || m.rules.find(function (x) { return sg.alt.test(x.name || ''); });
         return r ? { id: r.id, name: r.name || sg.id, weight: sg.w } : null;
       }).filter(Boolean);
-      rebalance(settings.rules);
+      rebalance(S.settings.rules);
+      S.settings.__suggested = true;
     }
-    var picked = settings.rules.filter(function (r) { return r.weight > 0; });
-    if (!picked.length) throw new Error('No rules picked yet. Open Challenge settings and pick at least one rule.');
-
+  }
+  function pickedRules() {
+    return S.settings.rules.filter(function (r) { return r.weight > 0; }).map(function (r) {
+      return { id: r.id, name: (meta.ruleMap[r.id] && meta.ruleMap[r.id].name) || r.name, weight: r.weight };
+    });
+  }
+  async function loadRaw(from, to) {
+    var rules = pickedRules();
+    var key = from.getTime() + '|' + to.getTime() + '|' + rules.map(function (r) { return r.id; }).join(',');
+    if (rawCache[key]) return rawCache[key];
     var events = [];
-    for (var i = 0; i < picked.length; i++) {
-      var r = picked[i];
-      status('Loading ' + (ruleMap[r.id] ? ruleMap[r.id].name : r.name) + ' events (' + (i + 1) + ' of ' + picked.length + ')…');
-      var ev = await fetchRange('ExceptionEvent', { ruleSearch: { id: r.id } }, prevStart, stop);
-      ev.forEach(function (e) { e.__rule = r.id; });
+    for (var i = 0; i < rules.length; i++) {
+      status('Loading ' + rules[i].name + ' events (' + (i + 1) + ' of ' + rules.length + ')…');
+      var ev = await fetchRange('ExceptionEvent', { ruleSearch: { id: rules[i].id } }, from, to);
+      ev.forEach(function (e) { e.__rule = rules[i].id; });
       events = events.concat(ev);
     }
     status('Loading trips for miles driven…');
-    var trips = await fetchRange('Trip', null, prevStart, stop, function (d, n) { status('Loading trips for miles driven… ' + Math.round(d / n * 100) + '%'); });
-
-    return { start: start, end: end, stop: stop, prevStart: prevStart, rules: picked.map(function (r) { return { id: r.id, name: (ruleMap[r.id] && ruleMap[r.id].name) || r.name, weight: r.weight }; }), names: names, vnames: vnames, events: events, trips: trips, rawRules: rules };
+    var trips = await fetchRange('Trip', null, from, to);
+    rawCache[key] = { rules: rules, events: events, trips: trips };
+    return rawCache[key];
   }
 
+  // ---------- scoring ----------
   function keyOf(rec) {
-    if (settings.scoreBy === 'vehicle') return rec.device && rec.device.id;
+    if (S.settings.scoreBy === 'vehicle') return rec.device && rec.device.id;
     var d = rec.driver; var id = d && (typeof d === 'string' ? d : d.id);
     return id && id !== 'UnknownDriverId' ? id : null;
   }
+  function indName(id) { return S.settings.scoreBy === 'vehicle' ? (meta.vnames[id] || id) : (meta.names[id] || id); }
+  function teamMap() {
+    var teamOf = {}, tname = {};
+    S.settings.teams.forEach(function (t) { tname[t.id] = t.name; (t.members || []).forEach(function (m) { if (!teamOf[m]) teamOf[m] = t.id; }); });
+    return { teamOf: teamOf, tname: tname };
+  }
+  function usesTeams(def) { return def.type === 'teams' || ((def.type === 'h2h' || def.type === 'bracket') && def.who === 'teams'); }
+  function entrantFns(def) {
+    if (!usesTeams(def)) return { teams: false, key: keyOf, name: indName };
+    var tm = teamMap();
+    return { teams: true, teamOf: tm.teamOf, key: function (rec) { var k = keyOf(rec); return (k && tm.teamOf[k]) || null; }, name: function (id) { return tm.tname[id] || id; } };
+  }
 
-  function score(raw, from, to) {
-    var people = {};
-    function p(k) { return people[k] || (people[k] = { id: k, miles: 0, counts: {}, events: [] }); }
+  // Score everyone between from and to. Everyone starts at 100; each rule loses
+  // (events per 100 mi x penalty) from its own 100, weighted by the rule's share.
+  function score(raw, from, to, keyFn, nameFn) {
+    var people = {}, now = Date.now();
+    var days = Math.max(1, (Math.min(to.getTime(), now) - from.getTime()) / DAY);
+    var need = S.settings.minMilesWeek * days / 7;
+    function p(k) { return people[k] || (people[k] = { id: k, miles: 0, counts: {}, events: [], mem: {} }); }
     raw.trips.forEach(function (t) {
       var at = new Date(t.start || t.stop); if (at < from || at >= to) return;
-      var k = keyOf(t); if (!k) return; p(k).miles += (t.distance || 0) * KM_TO_MI;
+      var k = keyFn(t); if (!k) return; var x = p(k); x.miles += (t.distance || 0) * KM_TO_MI;
+      var ik = keyOf(t); if (ik) x.mem[ik] = 1;
     });
     raw.events.forEach(function (e) {
       var at = new Date(e.activeFrom); if (at < from || at >= to) return;
-      var k = keyOf(e); if (!k) return; var x = p(k);
+      var k = keyFn(e); if (!k) return; var x = p(k);
       x.counts[e.__rule] = (x.counts[e.__rule] || 0) + 1; x.events.push(e);
     });
     var list = Object.keys(people).map(function (k) {
       var x = people[k], lost = 0;
-      x.name = settings.scoreBy === 'vehicle' ? (raw.vnames[k] || k) : (raw.names[k] || k);
+      x.name = nameFn(k);
+      x.members = Object.keys(x.mem).length;
       x.byRule = raw.rules.map(function (r) {
         var n = x.counts[r.id] || 0, rate = x.miles > 0 ? n / (x.miles / 100) : 0;
-        var rs = Math.max(0, 100 - rate * settings.penalty), l = r.weight * (100 - rs) / 100;
+        var rs = Math.max(0, 100 - rate * S.settings.penalty), l = r.weight * (100 - rs) / 100;
         lost += l; return { id: r.id, name: r.name, weight: r.weight, count: n, rate: rate, score: rs, lost: l };
       });
-      x.qualified = x.miles >= settings.minMiles;
+      x.need = need;
+      x.qualified = x.miles >= need && x.miles > 0;
       x.score = x.qualified ? Math.round((100 - lost) * 10) / 10 : null;
+      x.rate = x.miles > 0 ? x.events.length / (x.miles / 100) : 0;
       x.focus = x.byRule.slice().sort(function (a, b) { return b.lost - a.lost; })[0];
       if (x.focus && x.focus.lost <= 0) x.focus = null;
       x.events.sort(function (a, b) { return new Date(b.activeFrom) - new Date(a.activeFrom); });
@@ -351,128 +499,275 @@ window.fwChalEnsureStyle();
     var rank = 0; list.forEach(function (x) { x.rank = x.qualified ? ++rank : null; });
     return list;
   }
+  function byId(list) { var m = {}; list.forEach(function (x) { m[x.id] = x; }); return m; }
 
-  function build(raw) {
-    var cur = score(raw, raw.start, raw.stop), prev = score(raw, raw.prevStart, raw.start);
-    var prevBy = {}; prev.forEach(function (x) { prevBy[x.id] = x; });
-    var weekAgo = new Date(raw.stop.getTime() - 7 * DAY);
-    var wk = score(raw, weekAgo, raw.stop), wkBy = {}; wk.forEach(function (x) { wkBy[x.id] = x; });
-    var wkMiles = wk.reduce(function (s, x) { return s + x.miles; }, 0), wkEv = wk.reduce(function (s, x) { return s + x.events.length; }, 0);
-    var fleetRate7 = wkMiles ? wkEv / (wkMiles / 100) : 0;
-    cur.forEach(function (x) {
-      var p = prevBy[x.id]; x.prev = p && p.qualified ? p.score : null;
-      x.delta = x.score != null && x.prev != null ? Math.round((x.score - x.prev) * 10) / 10 : null;
-      var w = wkBy[x.id];
-      x.last7 = w ? w.events.length : 0;
-      x.rate7 = w && w.miles > 0 ? w.events.length / (w.miles / 100) : 0;
-      // A rough week: at least 3 events and twice the fleet's rate over the same 7 days.
-      x.rough7 = x.last7 >= 3 && fleetRate7 > 0 && x.rate7 >= 2 * fleetRate7;
-      x.badges = [];
-      if (x.qualified && x.events.length === 0) x.badges.push(['good', 'Clean sheet']);
-    });
-    var q = cur.filter(function (x) { return x.qualified; });
-    var best = q.filter(function (x) { return x.delta != null && x.delta >= 3; }).sort(function (a, b) { return b.delta - a.delta; })[0];
-    if (best) best.badges.push(['info', 'Most improved']);
-    // Anonymous labels follow a stable order so "Driver 7" stays Driver 7 all challenge.
-    var ids = cur.map(function (x) { return x.id; }).sort();
-    cur.forEach(function (x) { x.anon = (settings.scoreBy === 'vehicle' ? 'Vehicle ' : 'Driver ') + (ids.indexOf(x.id) + 1); });
-    var totalMiles = cur.reduce(function (s, x) { return s + x.miles; }, 0);
-    var totalEv = cur.reduce(function (s, x) { return s + x.events.length; }, 0);
-    var avg = q.length ? q.reduce(function (s, x) { return s + x.score; }, 0) / q.length : null;
-    return { raw: raw, list: cur, qualified: q, totalMiles: totalMiles, totalEvents: totalEv, avg: avg };
+  function roundRobin(ids) {
+    var list = ids.slice(); if (list.length < 2) return [];
+    if (list.length % 2) list.push(null);
+    var n = list.length, out = [];
+    for (var r = 0; r < n - 1; r++) {
+      var pairs = [];
+      for (var i = 0; i < n / 2; i++) pairs.push(r % 2 ? [list[n - 1 - i], list[i]] : [list[i], list[n - 1 - i]]);
+      out.push(pairs);
+      list = [list[0], list[n - 1]].concat(list.slice(1, n - 1));
+    }
+    return out;
+  }
+  function seedOrder(size) {
+    var s = [1, 2];
+    while (s.length < size) { var len = s.length * 2, nx = []; s.forEach(function (x) { nx.push(x, len + 1 - x); }); s = nx; }
+    return s;
+  }
+  function roundName(left) { return left === 2 ? 'Final' : left === 4 ? 'Semifinals' : left === 8 ? 'Quarterfinals' : 'Round of ' + left; }
+  function bracketSizeFor(def, n) {
+    var cap = def.bracketSize === 'all' ? n : Math.min(n, +def.bracketSize);
+    var size = 2; while (size < cap) size *= 2;
+    return { n: cap, size: size, rounds: Math.round(Math.log(size) / Math.log(2)) };
+  }
+  function statusOf(def) {
+    var now = new Date(), s = parseDay(def.start), e = parseDay(def.end, true);
+    return now < s ? 'upcoming' : now >= e ? 'finished' : 'live';
+  }
+  // Who won a round: higher score wins, no qualifying score loses, a tie goes to the better seed (if any).
+  function decide(a, b, sa, sb, seedA, seedB) {
+    if (sa == null && sb == null) return seedA != null && seedB != null ? (seedA < seedB ? a : b) : null;
+    if (sb == null) return a; if (sa == null) return b;
+    if (sa > sb) return a; if (sb > sa) return b;
+    return seedA != null && seedB != null ? (seedA < seedB ? a : b) : null;
   }
 
-  function label(x, mode, meId) {
-    if (meId && x.id === meId) return 'You';
-    if (mode === 'anon') return x.anon;
+  async function compute(def) {
+    var start = parseDay(def.start), now = new Date();
+    var rd = (def.roundDays || 7) * DAY;
+    if (now < start) return { def: def, upcoming: true, start: start, endX: parseDay(def.end, true) };
+    var endX = parseDay(def.end, true);
+    var stop = endX < now ? endX : now;
+    var len = stop - start, prevLen = Math.max(rd, Math.min(Math.max(len, DAY), 28 * DAY));
+    var prevStart = new Date(start.getTime() - prevLen);
+    var raw = await loadRaw(prevStart, stop);
+    var ent = entrantFns(def);
+    var cur = score(raw, start, stop, ent.key, ent.name);
+    var prev = score(raw, prevStart, start, ent.key, ent.name), prevBy = byId(prev);
+    var weekFrom = new Date(Math.max(start.getTime(), stop.getTime() - 7 * DAY));
+    var last7 = byId(score(raw, weekFrom, stop, ent.key, ent.name));
+    var indiv = ent.teams ? score(raw, start, stop, keyOf, indName) : cur;
+    var indPrev = ent.teams ? byId(score(raw, prevStart, start, keyOf, indName)) : prevBy;
+
+    // Rounds: weekly (or the chosen length) slices of the challenge.
+    var rounds = [];
+    for (var t = start.getTime(), i = 0; t < endX.getTime(); t += rd, i++) {
+      var rs = new Date(t), re = new Date(Math.min(t + rd, endX.getTime()));
+      rounds.push({ i: i, start: rs, end: re, status: now < rs ? 'next' : now >= re ? 'done' : 'live' });
+    }
+    var roundScores = rounds.map(function (r) { return r.status === 'next' ? {} : byId(score(raw, r.start, r.end < stop ? r.end : stop, ent.key, ent.name)); });
+
+    function decorate(list, pBy) {
+      list.forEach(function (x) {
+        var p = pBy[x.id]; x.prev = p && p.qualified ? p.score : null;
+        x.delta = x.score != null && x.prev != null ? Math.round((x.score - x.prev) * 10) / 10 : null;
+        var w = last7[x.id];
+        x.mom = len > 8 * DAY && w && w.qualified && x.score != null ? Math.round((w.score - x.score) * 10) / 10 : x.delta;
+        x.series = roundScores.map(function (m, k) { return rounds[k].status === 'next' ? undefined : (m[x.id] && m[x.id].qualified ? m[x.id].score : null); }).filter(function (v) { return v !== undefined; });
+        x.badges = [];
+        if (x.qualified && x.events.length === 0) x.badges.push(['good', 'Clean sheet']);
+      });
+      var best = list.filter(function (x) { return x.qualified && x.delta != null && x.delta >= 3; }).sort(function (a, b) { return b.delta - a.delta; })[0];
+      if (best) best.badges.push(['info', 'Most improved']);
+    }
+    decorate(cur, prevBy);
+    if (ent.teams) decorate(indiv, indPrev);
+    var ids = cur.map(function (x) { return x.id; }).sort();
+    cur.forEach(function (x) { x.anon = (ent.teams ? 'Team ' : S.settings.scoreBy === 'vehicle' ? 'Vehicle ' : 'Driver ') + (ids.indexOf(x.id) + 1); });
+    if (ent.teams) { var iids = indiv.map(function (x) { return x.id; }).sort(); indiv.forEach(function (x) { x.anon = 'Driver ' + (iids.indexOf(x.id) + 1); }); }
+
+    var out = { def: def, raw: raw, ent: ent, start: start, endX: endX, stop: stop, rounds: rounds, roundScores: roundScores, list: cur, qualified: cur.filter(function (x) { return x.qualified; }), indiv: indiv, prev: prev, finished: stop >= endX };
+    out.totalMiles = cur.reduce(function (s, x) { return s + x.miles; }, 0);
+    out.totalEvents = cur.reduce(function (s, x) { return s + x.events.length; }, 0);
+    out.avg = out.qualified.length ? out.qualified.reduce(function (s, x) { return s + x.score; }, 0) / out.qualified.length : null;
+
+    // Head-to-head and bracket entrants are drawn once (seeded by the period before the start) and kept.
+    if ((def.type === 'h2h' || def.type === 'bracket') && !def.entrants.length) {
+      var pool = ent.teams ? S.settings.teams.map(function (tm) { return tm.id; }) : prev.concat(cur).filter(function (x) { return x.miles > 0; }).map(function (x) { return x.id; });
+      var seen = {}; pool = pool.filter(function (id) { if (seen[id]) return false; seen[id] = 1; return true; });
+      pool.sort(function (a, b) {
+        var pa = prevBy[a], pb = prevBy[b];
+        return ((pb && pb.score) || -1) - ((pa && pa.score) || -1) || String(a).localeCompare(String(b));
+      });
+      if (pool.length >= 2) {
+        def.entrants = pool;
+        if (def.type === 'bracket') fixBracketEnd(def);
+        if (!isDrive) saveRec('def', def).catch(function () { });
+        if (def.type === 'bracket') return compute(def);
+      }
+    }
+    if ((def.type === 'h2h' || def.type === 'bracket') && def.entrants.length < 2) {
+      out.notEnough = true; out.order = []; out.prizes = [];
+      return out;
+    }
+    var curBy = byId(cur);
+    if (def.type === 'h2h') out.h2h = computeH2H(def, out, curBy);
+    if (def.type === 'bracket') out.bracket = computeBracket(def, out);
+    out.order = placeOrder(out);
+    out.prizes = computePrizes(def, out);
+    return out;
+  }
+  function fixBracketEnd(def) {
+    var b = bracketSizeFor(def, def.entrants.length);
+    def.end = ymd(new Date(parseDay(def.start).getTime() + b.rounds * def.roundDays * DAY - DAY));
+  }
+  function entrantName(out, id) { return id == null ? 'Bye' : out.ent.name(id); }
+
+  function computeH2H(def, out, curBy) {
+    var ids = def.entrants, rr = roundRobin(ids);
+    var table = {}; ids.forEach(function (id) { table[id] = { id: id, w: 0, l: 0, t: 0, gp: 0, pf: 0, pfn: 0, streak: '' }; });
+    var schedule = out.rounds.map(function (r) {
+      var pairs = rr.length ? rr[r.i % rr.length] : [];
+      var m = out.roundScores[r.i];
+      var matches = pairs.map(function (pr) {
+        var a = pr[0], b = pr[1], sa = a && m[a] && m[a].qualified ? m[a].score : null, sb = b && m[b] && m[b].qualified ? m[b].score : null;
+        var x = { a: a, b: b, sa: sa, sb: sb, status: r.status, winner: null };
+        if (!a || !b) { x.status = 'bye'; return x; }
+        if (r.status !== 'next') x.winner = decide(a, b, sa, sb);
+        if (r.status === 'done') {
+          [a, b].forEach(function (id) { var T = table[id]; if (!T) return; T.gp++; var s = id === a ? sa : sb; if (s != null) { T.pf += s; T.pfn++; } });
+          if (!x.winner) { table[a].t++; table[b].t++; table[a].streak += 'T'; table[b].streak += 'T'; }
+          else { var lo = x.winner === a ? b : a; table[x.winner].w++; table[lo].l++; table[x.winner].streak += 'W'; table[lo].streak += 'L'; }
+        }
+        return x;
+      });
+      return { round: r, matches: matches };
+    });
+    var rows = ids.map(function (id) {
+      var T = table[id]; T.name = entrantName(out, id); T.pct = T.gp ? (T.w + T.t / 2) / T.gp : 0; T.avg = T.pfn ? T.pf / T.pfn : null;
+      var c = curBy[id]; T.score = c ? c.score : null; T.mom = c ? c.mom : null; T.series = c ? c.series : [];
+      var s = T.streak, last = s.slice(-1), k = 0; while (k < s.length && s[s.length - 1 - k] === last) k++; T.streakTxt = last ? last + k : '—';
+      return T;
+    });
+    rows.sort(function (a, b) { return b.pct - a.pct || b.w - a.w || (b.avg || 0) - (a.avg || 0); });
+    rows.forEach(function (x, i) { x.rank = i + 1; });
+    return { schedule: schedule, table: rows };
+  }
+
+  function computeBracket(def, out) {
+    var b = bracketSizeFor(def, def.entrants.length), seeds = def.entrants.slice(0, b.n);
+    var seedOf = {}; seeds.forEach(function (id, i) { seedOf[id] = i + 1; });
+    var slots = seedOrder(b.size).map(function (s) { return s <= seeds.length ? seeds[s - 1] : null; });
+    var cols = [], eliminated = {};
+    for (var r = 0; r < b.rounds; r++) {
+      var rr = out.rounds[r] || { status: 'next', start: new Date(out.start.getTime() + r * def.roundDays * DAY), end: new Date(out.start.getTime() + (r + 1) * def.roundDays * DAY), i: r };
+      var m = out.roundScores[r] || {}, matches = [], next = [];
+      for (var j = 0; j < slots.length; j += 2) {
+        var a = slots[j], c = slots[j + 1];
+        var x = { a: a, b: c, seedA: a ? seedOf[a] : null, seedB: c ? seedOf[c] : null, status: rr.status, winner: undefined };
+        if (a === undefined || c === undefined) x.status = 'tbd';
+        else if (a === null && c === null) { x.status = 'empty'; x.winner = null; }
+        else if (c === null) { x.status = 'bye'; x.winner = a; }
+        else if (a === null) { x.status = 'bye'; x.winner = c; }
+        else {
+          x.sa = m[a] && m[a].qualified ? m[a].score : null; x.sb = m[c] && m[c].qualified ? m[c].score : null;
+          if (rr.status !== 'next') x.lead = decide(a, c, x.sa, x.sb, x.seedA, x.seedB);
+          if (rr.status === 'done') { x.winner = x.lead; eliminated[x.winner === a ? c : a] = r + 1; }
+        }
+        matches.push(x); next.push(x.winner);
+      }
+      cols.push({ round: rr, name: roundName(slots.length), matches: matches });
+      slots = next;
+    }
+    var champion = slots[0] !== undefined ? slots[0] : null;
+    var fin = cols[cols.length - 1].matches[0];
+    var runnerUp = champion && fin ? (fin.winner === fin.a ? fin.b : fin.a) : null;
+    var alive = seeds.filter(function (id) { return !eliminated[id]; });
+    return { cols: cols, champion: champion, runnerUp: runnerUp, seedOf: seedOf, eliminated: eliminated, alive: alive, size: b.size };
+  }
+
+  // Standing order used for "finishing place" prizes.
+  function placeOrder(out) {
+    if (out.h2h) return out.h2h.table.map(function (x) { return { id: x.id, name: x.name, val: x.pct, txt: x.w + '-' + x.l + (x.t ? '-' + x.t : ''), mom: x.mom }; });
+    if (out.bracket) {
+      var B = out.bracket, curBy = byId(out.list);
+      var list = B.alive.concat(Object.keys(B.eliminated).sort(function (a, b) { return B.eliminated[b] - B.eliminated[a] || B.seedOf[a] - B.seedOf[b]; }));
+      if (B.champion) list = [B.champion, B.runnerUp].concat(list.filter(function (id) { return id !== B.champion && id !== B.runnerUp; }));
+      return list.map(function (id) { var c = curBy[id]; return { id: id, name: entrantName(out, id), val: c ? c.score : null, txt: B.eliminated[id] ? 'out in ' + out.bracket.cols[B.eliminated[id] - 1].name : (B.champion === id ? 'champion' : 'still in'), mom: c ? c.mom : null }; });
+    }
+    return out.qualified.map(function (x) { return { id: x.id, name: x.name, val: x.score, txt: fmt(x.score, 1), mom: x.mom }; });
+  }
+
+  function computePrizes(def, out) {
+    return def.prizes.map(function (pz) {
+      var P = { pz: pz, title: prizeTitle(def, pz), leaders: [], chasers: [], final: out.finished };
+      if (pz.kind === 'place') {
+        var N = Math.max(1, +pz.value || 1), o = out.order;
+        if (out.bracket && !out.bracket.champion && N <= 2) {
+          P.leaders = out.bracket.alive.slice(0, 8).map(function (id) { return { id: id, name: entrantName(out, id), txt: 'seed ' + out.bracket.seedOf[id] }; });
+          P.note = 'Still in the bracket';
+        } else if (o[N - 1]) {
+          var h = o[N - 1];
+          P.leaders = [{ id: h.id, name: h.name, txt: h.txt, mom: h.mom }];
+          P.chasers = o.slice(N, N + 2).map(function (c) {
+            var gap = !out.h2h && !out.bracket && h.val != null && c.val != null ? fmt(h.val - c.val, 1) + ' back' : c.txt;
+            return { id: c.id, name: c.name, txt: gap, mom: c.mom };
+          });
+        }
+      } else if (pz.kind === 'threshold') {
+        var X = +pz.value || 95;
+        P.leaders = out.qualified.filter(function (x) { return x.score >= X; }).map(function (x) { return { id: x.id, name: x.name, txt: fmt(x.score, 1), mom: x.mom }; });
+        P.chasers = out.qualified.filter(function (x) { return x.score < X && x.score >= X - 3; }).map(function (x) { return { id: x.id, name: x.name, txt: fmt(X - x.score, 1) + ' to go', mom: x.mom }; });
+      } else if (pz.kind === 'improved') {
+        var imp = out.qualified.filter(function (x) { return x.delta != null; }).sort(function (a, b) { return b.delta - a.delta; });
+        P.leaders = imp.slice(0, 1).map(function (x) { return { id: x.id, name: x.name, txt: (x.delta >= 0 ? '+' : '') + fmt(x.delta, 1), mom: x.mom }; });
+        P.chasers = imp.slice(1, 3).map(function (x) { return { id: x.id, name: x.name, txt: (x.delta >= 0 ? '+' : '') + fmt(x.delta, 1), mom: x.mom }; });
+      } else if (pz.kind === 'clean') {
+        P.leaders = out.qualified.filter(function (x) { return x.events.length === 0; }).map(function (x) { return { id: x.id, name: x.name, txt: fmt(x.miles) + ' mi clean' }; });
+        P.chasers = out.qualified.filter(function (x) { return x.events.length > 0 && x.events.length <= 2; }).map(function (x) { return { id: x.id, name: x.name, txt: x.events.length + ' event' + (x.events.length === 1 ? '' : 's') }; });
+      } else if (pz.kind === 'weekly') {
+        P.leaders = out.rounds.filter(function (r) { return r.status !== 'next'; }).map(function (r) {
+          var best = Object.keys(out.roundScores[r.i]).map(function (k) { return out.roundScores[r.i][k]; }).filter(function (x) { return x.qualified; }).sort(function (a, b) { return b.score - a.score; })[0];
+          return best ? { id: best.id, name: best.name, txt: shortDay(r.start) + (r.status === 'live' ? ' (so far)' : '') + ' · ' + fmt(best.score, 1) } : null;
+        }).filter(Boolean).reverse();
+      }
+      return P;
+    });
+  }
+  function prizeTitle(def, pz) {
+    if (pz.kind === 'place') { var n = +pz.value || 1; return def.type === 'bracket' ? (n === 1 ? 'Champion' : n === 2 ? 'Runner-up' : ordinal(n) + ' place') : ordinal(n) + ' place'; }
+    if (pz.kind === 'threshold') return 'Score ' + (pz.value || 95) + ' or better';
+    return PRIZE_KINDS[pz.kind] || pz.kind;
+  }
+
+  function isTeamRow(x) { return !!(R && R.ent && R.ent.teams && R.list.indexOf(x) >= 0); }
+  function label(x, mode, me) {
+    if (me && x.id === me) return isTeamRow(x) ? x.name + ' (your team)' : 'You';
+    if (isTeamRow(x)) return x.name;
+    if (mode === 'anon') return x.anon || x.name;
     if (mode === 'initials') { var p = String(x.name).trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; }
     return x.name;
   }
+  function nameFor(id, mode, me) {
+    if (id == null) return 'Bye';
+    var x = R.list.find(function (p) { return p.id === id; });
+    if (x) return label(x, mode, me);
+    // An entrant with no driving in this challenge yet.
+    if (R.ent.teams) return entrantName(R, id) + (me && id === me ? ' (your team)' : '');
+    if (me && id === me) return 'You';
+    return mode === 'anon' ? 'Driver' : label({ id: id, name: entrantName(R, id) }, mode, me);
+  }
 
-  // ---------- rendering: manager ----------
+  // ---------- shared pieces ----------
   function banner() {
-    var r = data.raw, total = r.end - r.start, gone = Math.min(total, Date.now() - r.start);
-    var left = Math.max(0, Math.ceil((r.end - Date.now()) / DAY));
-    return '<div class="fw-banner"><div><b>' + esc(settings.challenge.name) + '</b><div class="days">' + niceDay(r.start) + ' – ' + niceDay(new Date(r.end - DAY)) +
-      ' · ' + (left ? left + ' day' + (left === 1 ? '' : 's') + ' left' : 'Finished') + '</div><div class="fw-prog"><i style="width:' + Math.round(gone / total * 100) + '%"></i></div></div>' +
-      '<div class="days">Scored on: ' + data.raw.rules.map(function (x) { return esc(x.name) + ' ' + x.weight + '%'; }).join(' · ') + '</div></div>';
+    var d = R.def, total = R.endX - R.start, gone = Math.max(0, Math.min(total, Date.now() - R.start));
+    var left = Math.max(0, Math.ceil((R.endX - Date.now()) / DAY));
+    var when2 = R.upcoming ? 'Starts ' + niceDay(R.start) : (left ? left + ' day' + (left === 1 ? '' : 's') + ' left' : 'Finished');
+    var extra = '';
+    if (!R.upcoming && (d.type === 'h2h' || d.type === 'bracket')) {
+      var cr = R.rounds.find(function (r) { return r.status === 'live'; });
+      if (cr) extra = ' · ' + (d.type === 'bracket' && R.bracket ? R.bracket.cols[cr.i] ? R.bracket.cols[cr.i].name : '' : 'Round ' + (cr.i + 1) + ' of ' + R.rounds.length);
+    }
+    return '<div class="fw-banner"><div><span class="fw-type">' + TYPES[d.type].label + '</span><b>' + esc(d.name) + '</b><div class="days">' + niceDay(R.start) + ' – ' + niceDay(new Date(R.endX - DAY)) +
+      ' · ' + when2 + extra + '</div><div class="fw-prog"><i style="width:' + Math.round(gone / total * 100) + '%"></i></div></div>' +
+      '<div class="days">Scored on: ' + pickedRules().map(function (x) { return esc(x.name) + ' ' + x.weight + '%'; }).join(' · ') + '</div></div>';
   }
-
-  function podium(mode, meId, click) {
-    var top = data.qualified.slice(0, 3);
-    if (!top.length) return '';
-    var order = [top[1], top[0], top[2]];
-    return '<div class="fw-podium">' + order.map(function (x, i) {
-      if (!x) return '<div></div>';
-      return '<div class="fw-step p' + x.rank + '"' + (click ? ' data-id="' + esc(x.id) + '"' : '') + '>' + medal(x.rank) +
-        '<div class="nm">' + esc(label(x, mode, meId)) + '</div><div class="sc" style="color:' + scoreColor(x.score) + '">' + fmt(x.score, 1) + '</div>' +
-        '<div class="mi">' + fmt(x.miles) + ' mi · ' + x.events.length + ' event' + (x.events.length === 1 ? '' : 's') + '</div></div>';
-    }).join('') + '</div>';
-  }
-
-  function boardTable(rows, mode, meId, opts) {
-    opts = opts || {};
-    if (!rows.length) return '<p class="fw-empty">No driving in this challenge yet.</p>';
-    return '<div class="fw-scroll"><table class="fw"><thead><tr><th class="n">#</th><th>' + (settings.scoreBy === 'vehicle' ? 'Vehicle' : 'Driver') + '</th><th class="n">Score</th><th></th>' +
-      (opts.compact ? '' : '<th class="n">Change</th><th class="n">Miles</th><th class="n">Events</th><th>Badges</th>') + '</tr></thead><tbody>' +
-      rows.map(function (x) {
-        var d = x.delta == null ? '<span class="pill mute">new</span>' : x.delta > 0 ? '<span class="up">▲ ' + fmt(x.delta, 1) + '</span>' : x.delta < 0 ? '<span class="down">▼ ' + fmt(-x.delta, 1) + '</span>' : '—';
-        return '<tr class="' + (opts.click ? 'click' : '') + (meId && x.id === meId ? ' me' : '') + '" data-id="' + esc(x.id) + '"><td class="n">' + (x.rank ? medal(x.rank, true) || x.rank : '–') + '</td>' +
-          '<td>' + esc(label(x, mode, meId)) + '</td><td class="n" style="color:' + scoreColor(x.score) + ';font-weight:650">' + (x.score == null ? '—' : fmt(x.score, 1)) + '</td>' +
-          '<td style="width:22%"><div class="fw-meter"><i style="width:' + (x.score || 0) + '%;background:' + scoreColor(x.score) + '"></i></div></td>' +
-          (opts.compact ? '' : '<td class="n">' + d + '</td><td class="n">' + fmt(x.miles) + '</td><td class="n">' + x.events.length + '</td><td>' +
-            (x.qualified ? '' : '<span class="pill mute">under ' + settings.minMiles + ' mi</span>') + x.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join('') + '</td>') + '</tr>';
-      }).join('') + '</tbody></table></div>';
-  }
-
-  function renderBoard() {
-    var unranked = data.list.filter(function (x) { return !x.qualified; }).length;
-    $('v-board').innerHTML = banner() +
-      '<div class="fw-kpis">' +
-      '<div class="fw-kpi"><b style="color:' + scoreColor(data.avg) + '">' + (data.avg == null ? '—' : fmt(data.avg, 1)) + '</b><span>Fleet average score</span></div>' +
-      '<div class="fw-kpi"><b>' + data.qualified.length + '</b><span>Ranked ' + (settings.scoreBy === 'vehicle' ? 'vehicles' : 'drivers') + (unranked ? ' (' + unranked + ' under ' + settings.minMiles + ' mi)' : '') + '</span></div>' +
-      '<div class="fw-kpi"><b>' + fmt(data.totalMiles) + '</b><span>Miles driven</span></div>' +
-      '<div class="fw-kpi"><b>' + fmt(data.totalEvents) + '</b><span>Scored events</span></div>' +
-      '<div class="fw-kpi"><b>' + fmt(data.totalMiles ? data.totalEvents / (data.totalMiles / 100) : 0, 2) + '</b><span>Events per 100 mi</span></div></div>' +
-      podium(settings.names, null, true) +
-      '<div class="fw-card"><h2>Standings</h2>' + boardTable(data.list, settings.names, null, { click: true }) +
-      '<p class="fw-note">Score starts at 100. Each rule loses points by how often it happens per 100 miles, weighted by the rule\'s share. "Change" compares with the same number of days before the challenge. Click a row for details.</p></div>';
-  }
-
-  function renderAttn() {
-    var flagged = data.qualified.map(function (x) {
-      var why = [], pts = 0;
-      if (x.score < 70) { why.push(['bad', 'Score under 70']); pts += 3; }
-      if (x.delta != null && x.delta <= -5) { why.push(['bad', 'Down ' + fmt(-x.delta, 1) + ' pts']); pts += 2; }
-      if (x.rough7) { why.push(['warn', 'Rough last 7 days (' + x.last7 + ' events, ' + fmt(x.rate7, 1) + '/100 mi)']); pts += 1; }
-      if (x.rank && x.rank > Math.ceil(data.qualified.length * 0.8) && data.qualified.length >= 5) { why.push(['warn', 'Bottom 20%']); pts += 1; }
-      return { x: x, why: why, pts: pts };
-    }).filter(function (f) { return f.pts > 0; }).sort(function (a, b) { return b.pts - a.pts || a.x.score - b.x.score; });
-
-    $('v-attn').innerHTML = banner() + '<div class="fw-card"><h2>Needs attention now: who to coach first</h2>' +
-      (flagged.length ? '<div class="fw-scroll"><table class="fw"><thead><tr><th>' + (settings.scoreBy === 'vehicle' ? 'Vehicle' : 'Driver') + '</th><th class="n">Score</th><th>Why</th><th>Coach on</th><th>Talking point</th></tr></thead><tbody>' +
-        flagged.map(function (f) {
-          var x = f.x;
-          return '<tr class="click" data-id="' + esc(x.id) + '"><td>' + esc(x.name) + '</td><td class="n" style="color:' + scoreColor(x.score) + ';font-weight:650">' + fmt(x.score, 1) + '</td>' +
-            '<td>' + f.why.map(function (w) { return '<span class="pill ' + w[0] + '">' + esc(w[1]) + '</span>'; }).join('') + '</td>' +
-            '<td>' + (x.focus ? esc(x.focus.name) + ' <span class="pill mute">' + x.focus.count + '</span>' : '—') + '</td>' +
-            '<td style="color:var(--muted);font-size:12px">' + (x.focus ? esc(tipFor(x.focus.name)) : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' : '<p class="fw-empty">Nobody needs coaching right now. Nice work.</p>') +
-      '<p class="fw-note">Flags: score under 70, down 5+ points from before the challenge, a rough last 7 days (3+ events at twice the fleet\'s rate), or in the bottom 20%. This view always shows real names and is only in MyGeotab.</p></div>';
-  }
-
-  function detailHtml(x) {
-    var vn = data.raw.vnames, rn = {}; data.raw.rules.forEach(function (r) { rn[r.id] = r.name; });
-    return '<button type="button" class="fw-x" data-close="1">Close</button><h2 style="font-size:18px">' + esc(x.name) + '</h2>' +
-      '<div class="fw-hero" style="margin:12px 0">' + ring(x.score) + '<div>' +
-      '<div style="font-size:15px">' + (x.rank ? medal(x.rank, true) + ' Rank <b>' + x.rank + '</b> of ' + data.qualified.length : 'Not ranked yet (needs ' + settings.minMiles + ' mi)') + '</div>' +
-      '<div class="sub" style="margin-top:4px">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events' + (x.delta != null ? ' · ' + (x.delta >= 0 ? '<span class="up">▲ ' : '<span class="down">▼ ') + fmt(Math.abs(x.delta), 1) + '</span> vs before' : '') + '</div>' +
-      '<div style="margin-top:6px">' + x.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join('') + '</div></div></div>' +
-      focusHtml(x) + ruleBars(x) +
-      '<h2 style="margin-top:16px">Latest events</h2>' + eventsTable(x.events.slice(0, 25), vn, rn);
-  }
-  function ring(s) {
-    return '<div class="fw-ring" style="--v:' + (s || 0) + ';--c:' + scoreColor(s) + '"><div><div><b>' + (s == null ? '—' : fmt(s, 0)) + '</b><span>score</span></div></div></div>';
+  function ring(s, word) {
+    return '<div class="fw-ring" style="--v:' + (s || 0) + ';--c:' + scoreColor(s) + '"><div><div><b>' + (s == null ? '—' : fmt(s, 0)) + '</b><span>' + (word || 'score') + '</span></div></div></div>';
   }
   function focusHtml(x) {
     return x.focus ? '<div class="fw-focus"><b>Focus: ' + esc(x.focus.name) + '</b><div style="font-size:13px;margin-top:2px">' + esc(tipFor(x.focus.name)) + ' Fixing this one is worth up to ' + fmt(x.focus.lost, 1) + ' points.</div></div>' :
@@ -480,57 +775,293 @@ window.fwChalEnsureStyle();
   }
   function ruleBars(x) {
     return '<h2 style="margin-top:16px">Score by rule</h2>' + x.byRule.map(function (r) {
-      return '<div class="fw-rule-row"><div>' + esc(r.name) + ' <span class="pill mute">' + r.weight + '%</span></div><div class="fw-meter"><i style="width:' + r.score + '%;background:' + scoreColor(r.score) + '"></i></div><div class="n" style="text-align:right">' + r.count + ' ev</div></div>';
+      return '<div class="fw-rule-row"><div>' + esc(r.name) + ' <span class="pill mute">' + r.weight + '%</span></div><div class="fw-meter"><i style="width:' + r.score + '%;background:' + scoreColor(r.score) + '"></i></div><div style="text-align:right">' + r.count + ' ev</div></div>';
     }).join('');
   }
-  function eventsTable(list, vn, rn) {
+  function eventsTable(list) {
     if (!list.length) return '<p class="fw-empty">No events.</p>';
+    var rn = {}; R.raw.rules.forEach(function (r) { rn[r.id] = r.name; });
     return '<table class="fw"><thead><tr><th>When</th><th>Rule</th><th>Vehicle</th></tr></thead><tbody>' + list.map(function (e) {
-      return '<tr><td>' + when(e.activeFrom) + '</td><td>' + esc(rn[e.__rule] || '') + '</td><td>' + esc(e.device ? vn[e.device.id] || e.device.id : '') + '</td></tr>';
+      return '<tr><td>' + when(e.activeFrom) + '</td><td>' + esc(rn[e.__rule] || '') + '</td><td>' + esc(e.device ? meta.vnames[e.device.id] || e.device.id : '') + '</td></tr>';
     }).join('') + '</tbody></table>';
   }
-  function openDetail(id) {
-    var x = data && data.list.find(function (p) { return p.id === id; }); if (!x) return;
-    var d = $('fw-detail'); d.innerHTML = detailHtml(x); d.hidden = false;
+  function badges(x) { return x.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join(''); }
+  function podium(list, mode, me, click) {
+    var top = list.filter(function (x) { return x.qualified; }).slice(0, 3);
+    if (!top.length) return '';
+    var order = [top[1], top[0], top[2]];
+    return '<div class="fw-podium">' + order.map(function (x) {
+      if (!x) return '<div></div>';
+      return '<div class="fw-step p' + x.rank + '"' + (click ? ' data-id="' + esc(x.id) + '"' : '') + '>' + medal(x.rank) +
+        '<div class="nm">' + esc(label(x, mode, me)) + '</div><div class="sc" style="color:' + scoreColor(x.score) + '">' + fmt(x.score, 1) + '</div>' +
+        '<div class="mi">' + fmt(x.miles) + ' mi · ' + x.events.length + ' event' + (x.events.length === 1 ? '' : 's') + (x.members && R.ent.teams ? ' · ' + x.members + ' drivers' : '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function boardTable(rows, mode, me, opts) {
+    opts = opts || {};
+    if (!rows.length) return '<p class="fw-empty">No driving in this challenge yet.</p>';
+    var who = R.ent.teams && !opts.ind ? 'Team' : S.settings.scoreBy === 'vehicle' ? 'Vehicle' : 'Driver';
+    return '<div class="fw-scroll"><table class="fw"><thead><tr><th class="n">#</th><th>' + who + '</th><th class="n">Score</th><th></th>' +
+      (opts.compact ? '<th>Trend</th>' : '<th class="n">Change</th><th>Trend</th><th class="n">Miles</th><th class="n">Events</th>' + (R.ent.teams && !opts.ind ? '<th class="n">Drivers</th>' : '') + '<th>Badges</th>') + '</tr></thead><tbody>' +
+      rows.map(function (x) {
+        return '<tr' + (opts.click ? ' data-id="' + esc(x.id) + '"' + (opts.ind ? ' data-ind="1"' : '') : '') + (me && x.id === me ? ' class="me"' : '') + '><td class="n">' + (x.rank ? medal(x.rank, true) || x.rank : '–') + '</td>' +
+          '<td>' + esc(label(x, mode, me)) + '</td><td class="n" style="color:' + scoreColor(x.score) + ';font-weight:650">' + fmt(x.score, 1) + '</td>' +
+          '<td style="width:18%"><div class="fw-meter"><i style="width:' + (x.score || 0) + '%;background:' + scoreColor(x.score) + '"></i></div></td>' +
+          (opts.compact ? '<td>' + spark(x.series, 90, 24) + '</td>' :
+            '<td class="n">' + arrow(x.delta) + '</td><td>' + spark(x.series, 90, 24) + '</td><td class="n">' + fmt(x.miles) + '</td><td class="n">' + x.events.length + '</td>' +
+            (R.ent.teams && !opts.ind ? '<td class="n">' + x.members + '</td>' : '') + '<td>' +
+            (x.qualified ? '' : '<span class="pill mute">under ' + fmt(x.need) + ' mi</span>') + badges(x) + trendPill(x.mom) + '</td>') + '</tr>';
+      }).join('') + '</tbody></table></div>';
   }
 
-  // ---------- settings view ----------
+  // ---------- manager views ----------
+  function tabsFor(def) {
+    var t = [['standings', def.type === 'h2h' ? 'League table' : def.type === 'bracket' ? 'Bracket' : 'Standings']];
+    if (def.type === 'h2h') t.push(['schedule', 'Schedule']);
+    t.push(['trends', 'Trends'], ['prizes', 'Prizes'], ['attn', 'Needs attention'], ['past', 'Past results'], ['edit', 'Challenge settings'], ['scoring', 'Scoring & teams']);
+    return t;
+  }
+  function renderTabs() {
+    var def = currentDef(); if (!def || isDrive) { $('fw-tabs').innerHTML = ''; return; }
+    $('fw-tabs').innerHTML = tabsFor(def).map(function (t) { return '<button type="button" data-tab="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
+  }
+  function renderPicker() {
+    var order = { live: 0, upcoming: 1, finished: 2 };
+    var defs = S.defs.slice().sort(function (a, b) { return order[statusOf(a)] - order[statusOf(b)] || b.start.localeCompare(a.start); });
+    $('fw-pick').innerHTML = defs.map(function (d) {
+      var st = statusOf(d);
+      return '<option value="' + esc(d.id) + '"' + (d.id === curId ? ' selected' : '') + '>' + esc(d.name) + ' · ' + TYPES[d.type].label + ' · ' + (st === 'live' ? 'Live' : st === 'upcoming' ? 'Upcoming' : 'Finished') + '</option>';
+    }).join('');
+  }
+  function currentDef() { return S.defs.find(function (d) { return d.id === curId; }); }
+
+  function viewStandings() {
+    var d = R.def;
+    var kpis = '<div class="fw-kpis">' +
+      '<div class="fw-kpi"><b style="color:' + scoreColor(R.avg) + '">' + fmt(R.avg, 1) + '</b><span>Average ' + (R.ent.teams ? 'team' : '') + ' score</span></div>' +
+      '<div class="fw-kpi"><b>' + R.qualified.length + '</b><span>Ranked ' + (R.ent.teams ? 'teams' : S.settings.scoreBy === 'vehicle' ? 'vehicles' : 'drivers') + '</span></div>' +
+      '<div class="fw-kpi"><b>' + fmt(R.totalMiles) + '</b><span>Miles driven</span></div>' +
+      '<div class="fw-kpi"><b>' + fmt(R.totalEvents) + '</b><span>Scored events</span></div>' +
+      '<div class="fw-kpi"><b>' + fmt(R.totalMiles ? R.totalEvents / (R.totalMiles / 100) : 0, 2) + '</b><span>Events per 100 mi</span></div></div>';
+    if (d.type === 'h2h') return banner() + kpis + leagueCurrent() + '<div class="fw-card"><h2>League table</h2>' + leagueTable(R.h2h.table, S.settings.names, null, true) +
+      '<p class="fw-note">Each round, the higher score wins the matchup. A driver who doesn\'t drive enough that round to get a score loses it. Only finished rounds count in the table.</p></div>';
+    if (d.type === 'bracket') return banner() + bracketHtml(S.settings.names, null, true) +
+      '<p class="fw-note">Seeds come from the scores just before the bracket started. Each round, the higher score moves on; a tie goes to the better seed.</p>';
+    return banner() + kpis + podium(R.list, S.settings.names, null, true) +
+      '<div class="fw-card"><h2>' + (R.ent.teams ? 'Team standings' : 'Standings') + '</h2>' + boardTable(R.list, S.settings.names, null, { click: true }) +
+      '<p class="fw-note">Score starts at 100. Each rule loses points by how often it happens per 100 miles, weighted by its share. "Change" compares with the period just before the challenge. Trend line = each round\'s score. Click a row for details.</p></div>' +
+      (R.ent.teams ? '<div class="fw-card"><h2>Drivers on teams</h2>' + boardTable(R.indiv, S.settings.names, null, { click: true, ind: true }) + '</div>' : '');
+  }
+  function leagueCurrent() {
+    var cur = R.h2h.schedule.find(function (s) { return s.round.status === 'live'; });
+    if (!cur) return '';
+    return '<div class="fw-card"><h2>This round · ' + shortDay(cur.round.start) + ' – ' + shortDay(new Date(cur.round.end - 1)) + '</h2>' + matchList(cur.matches, S.settings.names, null) + '</div>';
+  }
+  function matchList(matches, mode, me) {
+    return '<table class="fw"><tbody>' + matches.map(function (m) {
+      if (m.status === 'bye') return '<tr><td>' + esc(nameFor(m.a || m.b, mode, me)) + '</td><td class="n"></td><td style="text-align:center;color:var(--muted)">bye</td><td></td><td></td></tr>';
+      var wa = m.winner === m.a && m.status !== 'next', wb = m.winner === m.b && m.status !== 'next';
+      return '<tr' + (me && (m.a === me || m.b === me) ? ' class="me"' : '') + '><td' + (wa ? ' class="win"' : '') + '>' + esc(nameFor(m.a, mode, me)) + '</td><td class="n"' + (wa ? ' style="font-weight:700"' : '') + '>' + fmt(m.sa, 1) + '</td>' +
+        '<td style="text-align:center;color:var(--muted);width:70px">' + (m.status === 'live' ? '<span class="pill info">live</span>' : m.status === 'next' ? 'vs' : m.winner ? 'final' : 'tie') + '</td>' +
+        '<td class="n"' + (wb ? ' style="font-weight:700"' : '') + '>' + fmt(m.sb, 1) + '</td><td' + (wb ? ' class="win"' : '') + '>' + esc(nameFor(m.b, mode, me)) + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+  function leagueTable(rows, mode, me, click) {
+    return '<div class="fw-scroll"><table class="fw"><thead><tr><th class="n">#</th><th>' + (R.ent.teams ? 'Team' : 'Driver') + '</th><th class="n">W</th><th class="n">L</th><th class="n">T</th><th class="n">Win %</th><th class="n">Avg round</th><th class="n">Streak</th><th>Trend</th></tr></thead><tbody>' +
+      rows.map(function (x) {
+        return '<tr' + (click ? ' data-id="' + esc(x.id) + '"' : '') + (me && x.id === me ? ' class="me"' : '') + '><td class="n">' + (medal(x.gp ? x.rank : 0, true) || x.rank) + '</td><td>' + esc(nameFor(x.id, mode, me)) + '</td><td class="n">' + x.w + '</td><td class="n">' + x.l + '</td><td class="n">' + x.t + '</td>' +
+          '<td class="n">' + (x.gp ? fmt(x.pct * 100) + '%' : '—') + '</td><td class="n">' + fmt(x.avg, 1) + '</td><td class="n">' + x.streakTxt + '</td><td>' + spark(x.series, 90, 24) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function viewSchedule() {
+    return banner() + R.h2h.schedule.map(function (s) {
+      var r = s.round;
+      return '<div class="fw-card fw-round"><div class="fw-round-h"><h2 style="margin:0">Round ' + (r.i + 1) + ' · ' + shortDay(r.start) + ' – ' + shortDay(new Date(r.end - 1)) + '</h2>' +
+        '<span class="pill ' + (r.status === 'live' ? 'info' : r.status === 'done' ? 'good' : 'mute') + '">' + (r.status === 'live' ? 'In progress' : r.status === 'done' ? 'Final' : 'Upcoming') + '</span></div>' + matchList(s.matches, S.settings.names, null) + '</div>';
+    }).join('');
+  }
+  function bracketHtml(mode, me, big) {
+    var B = R.bracket;
+    var html = '<div class="fw-card"><div class="fw-bracket">' + B.cols.map(function (c) {
+      return '<div class="fw-bcol"><h3>' + c.name + '<div style="font-weight:400;text-transform:none;letter-spacing:0">' + shortDay(c.round.start) + ' – ' + shortDay(new Date(c.round.end - 1)) + '</div></h3>' + c.matches.map(function (m) {
+        if (m.status === 'empty') return '';
+        function row(id, seed, s, won) {
+          var cls = m.status === 'done' || m.status === 'bye' ? (won ? 'w' : 'l') : (m.lead && m.lead === id && m.status === 'live' ? 'w' : '');
+          if (me && id === me) cls += ' me';
+          return '<div class="r ' + cls + '"><span class="seed">' + (seed || '') + '</span><span>' + (id === undefined ? '<span class="sub">TBD</span>' : esc(nameFor(id, mode, me))) + '</span><span class="s">' + (m.status === 'bye' ? (id ? 'bye' : '') : fmt(s, 1)) + '</span></div>';
+        }
+        return '<div class="fw-match' + (m.status === 'live' ? ' live' : '') + '">' + row(m.a, m.seedA, m.sa, m.winner === m.a) + row(m.b, m.seedB, m.sb, m.winner === m.b) + '</div>';
+      }).join('') + '</div>';
+    }).join('') + '<div class="fw-bcol" style="min-width:170px;flex:.7"><div class="fw-champ">' + (B.champion ? medal(1) + '<div style="font-weight:700;font-size:16px;margin-top:6px">' + esc(nameFor(B.champion, mode, me)) + '</div><div class="sub">Champion</div>' : '<div class="sub">Champion</div><div style="font-size:22px;font-weight:700">?</div><div class="sub">' + B.alive.length + ' still in</div>') + '</div></div></div></div>';
+    return html;
+  }
+
+  function viewTrends() {
+    var rs = R.rounds.filter(function (r) { return r.status !== 'next'; });
+    var rows = R.list.slice().sort(function (a, b) { return (b.mom == null ? -99 : b.mom) - (a.mom == null ? -99 : a.mom); });
+    return banner() + '<div class="fw-card"><h2>Who is trending: score each round</h2><div class="fw-scroll"><table class="fw"><thead><tr><th>' + (R.ent.teams ? 'Team' : 'Driver') + '</th><th>Trend</th>' +
+      rs.map(function (r) { return '<th class="n">' + shortDay(r.start) + (r.status === 'live' ? '*' : '') + '</th>'; }).join('') + '<th class="n">Overall</th><th class="n">Momentum</th><th></th></tr></thead><tbody>' +
+      rows.map(function (x) {
+        return '<tr data-id="' + esc(x.id) + '"><td>' + esc(label(x, S.settings.names)) + '</td><td>' + spark(x.series) + '</td>' +
+          rs.map(function (r, k) { var v = x.series[k]; return '<td class="n" style="color:' + scoreColor(v) + '">' + fmt(v, 1) + '</td>'; }).join('') +
+          '<td class="n" style="font-weight:650">' + fmt(x.score, 1) + '</td><td class="n">' + arrow(x.mom) + '</td><td>' + trendPill(x.mom) + '</td></tr>';
+      }).join('') + '</tbody></table></div><p class="fw-note">* round still in progress. Momentum = last 7 days compared with the whole challenge so far (early on, compared with before the challenge). Sorted hottest first.</p></div>';
+  }
+
+  function prizeCards(me) {
+    if (!R.prizes.length) return '<p class="fw-empty">No prizes set for this challenge yet.' + (isDrive ? '' : ' Add them in Challenge settings.') + '</p>';
+    return '<div class="fw-prizes">' + R.prizes.map(function (P) {
+      function li(x) { return '<li' + (me && x.id === me ? ' class="me"' : '') + '><span>' + esc(nameFor(x.id, S.settings.names, me)) + ' ' + (x.mom != null ? trendPill(x.mom) : '') + '</span><span>' + esc(x.txt || '') + '</span></li>'; }
+      return '<div class="fw-prize"><div class="t"><div><div class="what">' + esc(P.pz.text || 'Prize') + '</div><div class="how">' + esc(P.title) + '</div></div>' +
+        '<span class="pill ' + (P.final ? 'good' : 'info') + '">' + (P.final ? 'Won' : 'Trending') + '</span></div>' +
+        (P.leaders.length ? '<h3 style="margin-top:10px">' + (P.final ? 'Winner' + (P.leaders.length > 1 ? 's' : '') : P.note || 'On track now') + '</h3><ul>' + P.leaders.slice(0, 10).map(li).join('') + '</ul>' : '<p class="fw-note">Nobody yet.</p>') +
+        (P.chasers.length && !P.final ? '<h3 style="margin-top:10px">Closest</h3><ul>' + P.chasers.map(li).join('') + '</ul>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function viewPrizes() {
+    return banner() + '<div class="fw-card"><h2>Prizes and who is trending toward them</h2>' + prizeCards(null) +
+      '<p class="fw-note">Updates every time the page loads. "Rising" or "Falling" compares the last 7 days with the whole challenge.</p>' +
+      '<div class="fw-bar" style="margin-top:12px"><button type="button" data-act="archive">' + (R.finished ? 'Save final results to Past results' : 'Save a snapshot to Past results') + '</button></div></div>';
+  }
+
+  function viewAttn() {
+    var list = R.indiv;
+    var q = list.filter(function (x) { return x.qualified; });
+    var weekAgo = new Date(R.stop.getTime() - 7 * DAY);
+    var wk = byId(score(R.raw, weekAgo, R.stop, keyOf, indName));
+    var wm = 0, we = 0; Object.keys(wk).forEach(function (k) { wm += wk[k].miles; we += wk[k].events.length; });
+    var fleet7 = wm ? we / (wm / 100) : 0;
+    var flagged = q.map(function (x) {
+      var why = [], pts = 0, w = wk[x.id], n7 = w ? w.events.length : 0, r7 = w ? w.rate : 0;
+      if (x.score < 70) { why.push(['bad', 'Score under 70']); pts += 3; }
+      if (x.delta != null && x.delta <= -5) { why.push(['bad', 'Down ' + fmt(-x.delta, 1) + ' pts']); pts += 2; }
+      if (n7 >= 3 && fleet7 > 0 && r7 >= 2 * fleet7) { why.push(['warn', 'Rough last 7 days (' + n7 + ' events, ' + fmt(r7, 1) + '/100 mi)']); pts += 1; }
+      if (x.rank && q.length >= 5 && x.rank > Math.ceil(q.length * 0.8)) { why.push(['warn', 'Bottom 20%']); pts += 1; }
+      return { x: x, why: why, pts: pts };
+    }).filter(function (f) { return f.pts > 0; }).sort(function (a, b) { return b.pts - a.pts || a.x.score - b.x.score; });
+    return banner() + '<div class="fw-card"><h2>Needs attention now: who to coach first</h2>' +
+      (flagged.length ? '<div class="fw-scroll"><table class="fw"><thead><tr><th>' + (S.settings.scoreBy === 'vehicle' ? 'Vehicle' : 'Driver') + '</th><th class="n">Score</th><th>Why</th><th>Coach on</th><th>Talking point</th></tr></thead><tbody>' +
+        flagged.map(function (f) {
+          var x = f.x;
+          return '<tr data-id="' + esc(x.id) + '" data-ind="1"><td>' + esc(x.name) + '</td><td class="n" style="color:' + scoreColor(x.score) + ';font-weight:650">' + fmt(x.score, 1) + '</td>' +
+            '<td>' + f.why.map(function (w) { return '<span class="pill ' + w[0] + '">' + esc(w[1]) + '</span>'; }).join('') + '</td>' +
+            '<td>' + (x.focus ? esc(x.focus.name) + ' <span class="pill mute">' + x.focus.count + '</span>' : '—') + '</td>' +
+            '<td style="color:var(--muted);font-size:12px">' + (x.focus ? esc(tipFor(x.focus.name)) : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="fw-empty">Nobody needs coaching right now. Nice work.</p>') +
+      '<p class="fw-note">Flags: score under 70, down 5+ points from before the challenge, a rough last 7 days (3+ events at twice the fleet\'s rate), or in the bottom 20%. Always individual drivers with real names, and only in MyGeotab.</p></div>';
+  }
+
+  function viewPast() {
+    if (!S.results.length) return '<div class="fw-card"><h2>Past results</h2><p class="fw-empty">Nothing saved yet. On the Prizes tab, click "Save final results" when a challenge ends.</p></div>';
+    return '<div class="fw-card"><h2>Past results</h2><div class="fw-scroll"><table class="fw"><thead><tr><th>Challenge</th><th>Type</th><th>Dates</th><th>Top 3</th><th>Prize winners</th><th></th></tr></thead><tbody>' +
+      S.results.slice().sort(function (a, b) { return b.end.localeCompare(a.end); }).map(function (r) {
+        return '<tr><td><b>' + esc(r.name) + '</b>' + (r.final ? '' : ' <span class="pill mute">snapshot</span>') + '</td><td>' + esc(TYPES[r.type] ? TYPES[r.type].label : r.type) + '</td><td>' + esc(r.start) + ' – ' + esc(r.end) + '</td>' +
+          '<td>' + r.top.slice(0, 3).map(function (t, i) { return medal(i + 1, true) + ' ' + esc(t.name); }).join('<br>') + '</td>' +
+          '<td style="font-size:12px">' + r.winners.map(function (w) { return '<b>' + esc(w.prize) + '</b>: ' + esc(w.names.join(', ') || '—'); }).join('<br>') + '</td>' +
+          '<td style="white-space:nowrap"><button type="button" class="sm" data-act="pastcsv" data-arg="' + esc(r.id) + '">CSV</button> <button type="button" class="sm danger" data-act="pastdel" data-arg="' + esc(r.id) + '">Delete</button></td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  }
+
+  // ---------- challenge settings ----------
+  function viewEdit() {
+    var d = editDef, isNew = !S.defs.some(function (x) { return x.id === d.id; });
+    var locked = (d.type === 'h2h' || d.type === 'bracket') && d.entrants.length;
+    if (!d.type) return '<div class="fw-card"><h2>New challenge · step 1 of 2: what kind of challenge?</h2><div class="fw-types">' + Object.keys(TYPES).map(function (k) {
+      return '<button type="button" class="fw-typecard" data-act="type" data-arg="' + k + '"><b>' + TYPES[k].label + '</b><span>' + TYPES[k].desc + '</span></button>';
+    }).join('') + '</div></div>';
+    return '<div class="fw-card"><h2>' + (isNew ? 'New challenge · step 2 of 2: set it up' : 'Challenge settings') + '</h2>' +
+      '<h3>Style</h3><div class="fw-types">' + Object.keys(TYPES).map(function (k) {
+        return '<button type="button" class="fw-typecard' + (d.type === k ? ' on' : '') + '" data-act="type" data-arg="' + k + '"><b>' + TYPES[k].label + '</b><span>' + TYPES[k].desc + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="fw-bar" style="margin-top:14px">' +
+      '<label style="flex:1;min-width:220px">Name<input id="e-name" value="' + esc(d.name) + '"></label>' +
+      '<label>Starts<input type="date" id="e-start" value="' + esc(d.start) + '"></label>' +
+      '<label>Ends<input type="date" id="e-end" value="' + esc(d.end) + '"' + (d.type === 'bracket' ? ' disabled title="Set by the number of bracket rounds"' : '') + '></label>' +
+      '<label>Round length<select id="e-round"><option value="1">1 day</option><option value="7">1 week</option><option value="14">2 weeks</option><option value="30">30 days</option></select></label>' +
+      (d.type === 'h2h' || d.type === 'bracket' ? '<label>Players<select id="e-who"><option value="individuals">' + (S.settings.scoreBy === 'vehicle' ? 'Vehicles' : 'Drivers') + '</option><option value="teams">Teams</option></select></label>' : '') +
+      (d.type === 'bracket' ? '<label>Bracket size<select id="e-size"><option value="all">Everyone (byes for top seeds)</option><option value="4">Top 4</option><option value="8">Top 8</option><option value="16">Top 16</option><option value="32">Top 32</option><option value="64">Top 64</option></select></label>' : '') +
+      '</div>' +
+      (d.type !== 'bracket' ? '<div class="fw-bar" style="margin-top:8px"><button type="button" class="sm" data-act="quick" data-arg="week">This week</button><button type="button" class="sm" data-act="quick" data-arg="month">This month</button><button type="button" class="sm" data-act="quick" data-arg="quarter">This quarter</button><button type="button" class="sm" data-act="quick" data-arg="8w">8-week season</button></div>' :
+        '<p class="fw-note">The end date is set by the bracket: one round per round length, until one is left.</p>') +
+      (d.type === 'teams' || ((d.type === 'h2h' || d.type === 'bracket') && d.who === 'teams') ? '<p class="fw-note">Teams come from the Scoring &amp; teams tab (' + S.settings.teams.length + ' set up).</p>' : '') +
+      (locked ? '<p class="fw-note">' + d.entrants.length + ' entrants are locked in (seeded from the scores just before the start). <button type="button" class="sm" data-act="redraw">Redraw entrants</button></p>' :
+        (d.type === 'h2h' || d.type === 'bracket') ? '<p class="fw-note">Entrants are drawn and seeded automatically when the challenge starts, from the scores just before it.</p>' : '') +
+      '</div>' +
+      '<div class="fw-card"><h2>Prizes</h2><p class="fw-note" style="margin:-6px 0 10px">What can be won, and how. Drivers see these and who is trending toward each one.</p><div id="e-prizes">' +
+      d.prizes.map(function (p, i) {
+        return '<div class="fw-prow" data-i="' + i + '"><select data-pk>' + Object.keys(PRIZE_KINDS).map(function (k) { return '<option value="' + k + '"' + (p.kind === k ? ' selected' : '') + '>' + PRIZE_KINDS[k] + '</option>'; }).join('') + '</select>' +
+          '<input type="number" data-pv min="1" value="' + esc(p.value || '') + '" placeholder="' + (p.kind === 'threshold' ? 'score' : 'place') + '"' + (p.kind === 'place' || p.kind === 'threshold' ? '' : ' disabled') + '>' +
+          '<input data-pt value="' + esc(p.text || '') + '" placeholder="Prize, e.g. $100 gift card, paid day off, parking spot">' +
+          '<button type="button" class="sm danger" data-act="pdel" data-arg="' + i + '">Remove</button></div>';
+      }).join('') + '</div><div class="fw-bar"><button type="button" class="sm" data-act="padd">+ Add prize</button><button type="button" class="sm" data-act="pstd">Add 1st / 2nd / 3rd</button></div></div>' +
+      '<div class="fw-bar"><button type="button" class="primary" data-act="esave">Save challenge</button>' +
+      (isNew ? '' : '<button type="button" data-act="edup">Duplicate</button><button type="button" class="danger" data-act="edel">Delete challenge</button>') +
+      '<span id="e-msg" class="sub"></span></div>';
+  }
+  function afterEdit() {
+    var d = editDef;
+    if ($('e-round')) $('e-round').value = String(d.roundDays);
+    if ($('e-who')) $('e-who').value = d.who;
+    if ($('e-size')) $('e-size').value = String(d.bracketSize);
+  }
+  function readEdit() {
+    var d = editDef;
+    if (!$('e-name')) return;
+    d.name = $('e-name').value.trim() || 'Driver Challenge';
+    d.start = $('e-start').value; d.end = $('e-end').value;
+    d.roundDays = +$('e-round').value || 7;
+    if ($('e-who')) d.who = $('e-who').value;
+    if ($('e-size')) d.bracketSize = $('e-size').value;
+    d.prizes = Array.prototype.map.call(document.querySelectorAll('#e-prizes .fw-prow'), function (row) {
+      return { kind: row.querySelector('[data-pk]').value, value: row.querySelector('[data-pv]').value, text: row.querySelector('[data-pt]').value.trim() };
+    });
+  }
+
+  // ---------- scoring & teams ----------
   function rebalance(list) {
     var on = list.filter(function (r) { return r.weight > 0; }); if (!on.length) return;
     var sum = on.reduce(function (s, r) { return s + r.weight; }, 0); if (sum === 100) return;
     var acc = 0; on.forEach(function (r, i) { r.weight = i === on.length - 1 ? 100 - acc : Math.max(1, Math.round(r.weight / sum * 100)); acc += r.weight; });
   }
-  async function renderSettings() {
-    var s = settings;
-    var rules = (data && data.raw.rawRules) || await call('Get', { typeName: 'Rule' }).catch(function () { return []; });
+  var teamDraft = null;
+  function viewScoring() {
+    var s = S.settings;
+    if (!teamDraft) teamDraft = clone(s.teams);
     var chosen = {}; s.rules.forEach(function (r) { chosen[r.id] = r.weight; });
-    rules = rules.filter(function (r) { return r.name; }).sort(function (a, b) {
-      return (chosen[b.id] > 0) - (chosen[a.id] > 0) || String(a.name).localeCompare(b.name);
-    });
-    $('v-settings').innerHTML =
-      '<div class="fw-grid"><div class="fw-card"><h2>Challenge</h2><div class="fw-bar">' +
-      '<label style="flex:1;min-width:220px">Name<input id="s-name" value="' + esc(s.challenge.name) + '"></label>' +
-      '<label>Starts<input type="date" id="s-start" value="' + esc(s.challenge.start) + '"></label>' +
-      '<label>Ends<input type="date" id="s-end" value="' + esc(s.challenge.end) + '"></label></div>' +
-      '<div class="fw-bar" style="margin-top:10px"><button type="button" data-quick="week">This week</button><button type="button" data-quick="month">This month</button><button type="button" data-quick="quarter">This quarter</button></div>' +
-      '<h2 style="margin-top:18px">Scoring</h2><div class="fw-bar">' +
+    var rules = meta.rules.filter(function (r) { return r.name; }).sort(function (a, b) { return (chosen[b.id] > 0) - (chosen[a.id] > 0) || String(a.name).localeCompare(b.name); });
+    var people = s.scoreBy === 'vehicle' ? meta.devices.map(function (d) { return { id: d.id, name: d.name || d.id, groups: d.groups || [] }; }) : meta.users.map(function (u) { return { id: u.id, name: userName(u), groups: (u.driverGroups || []).concat(u.companyGroups || []) }; });
+    people.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var teamOf = {}; teamDraft.forEach(function (t) { t.members.forEach(function (m) { if (!teamOf[m]) teamOf[m] = t.id; }); });
+    var gcount = {}; people.forEach(function (p) { p.groups.forEach(function (g) { gcount[g.id] = (gcount[g.id] || 0) + 1; }); });
+    var groups = Object.keys(gcount).filter(function (g) { return meta.gnames[g] && !/^Group(Company|Nothing|Everything)Id$/.test(g); }).sort(function (a, b) { return meta.gnames[a].localeCompare(meta.gnames[b]); });
+    return '<div class="fw-grid"><div class="fw-card"><h2>Scoring (all challenges)</h2><div class="fw-bar">' +
       '<label>Score by<select id="s-by"><option value="driver">Driver (needs driver ID)</option><option value="vehicle">Vehicle</option></select></label>' +
       '<label>Points per event / 100 mi<input type="number" id="s-pen" min="1" max="100" value="' + s.penalty + '"></label>' +
-      '<label>Miles to be ranked<input type="number" id="s-min" min="0" value="' + s.minMiles + '"></label></div>' +
+      '<label>Miles per week to be ranked<input type="number" id="s-min" min="0" value="' + s.minMilesWeek + '"></label></div>' +
       '<h2 style="margin-top:18px">Names</h2><div class="fw-bar">' +
-      '<label>Leaderboard (MyGeotab + Drive)<select id="s-names"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous (Driver 1, 2…)</option></select></label>' +
+      '<label>Leaderboards (MyGeotab + Drive)<select id="s-names"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous (Driver 1, 2…)</option></select></label>' +
       '<label>Big screen<select id="s-snames"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous</option></select></label></div>' +
-      '<p class="fw-note">In Drive, each driver always sees their own row as "You".</p></div>' +
+      '<p class="fw-note">In Drive, each driver always sees their own row as "You". Team names always show.</p></div>' +
       '<div class="fw-card"><h2>Rules and weights <span id="s-total" class="fw-total"></span></h2>' +
       '<p class="fw-note" style="margin:-6px 0 10px">Tick the rules that count and give each a share. Shares must add up to 100.</p>' +
-      '<div class="fw-rules" id="s-rules" style="max-height:420px;overflow:auto">' + rules.map(function (r) {
+      '<div class="fw-rules" id="s-rules" style="max-height:360px;overflow:auto">' + rules.map(function (r) {
         var w = chosen[r.id] || 0;
         return '<div class="r"><input type="checkbox" data-rule="' + esc(r.id) + '" data-name="' + esc(r.name) + '"' + (w > 0 ? ' checked' : '') + '><span>' + esc(r.name) + '</span><input type="number" min="0" max="100" data-w="' + esc(r.id) + '" value="' + w + '"' + (w > 0 ? '' : ' disabled') + '></div>';
-      }).join('') + '</div><div class="fw-bar" style="margin-top:10px"><button type="button" id="s-even">Split evenly</button></div></div></div>' +
-      '<div class="fw-bar"><button type="button" class="primary" id="s-save">Save and rescore</button><span id="s-msg" class="sub"></span></div>';
-    $('s-by').value = s.scoreBy; $('s-names').value = s.names; $('s-snames').value = s.screenNames;
-    updateTotal();
+      }).join('') + '</div><div class="fw-bar" style="margin-top:10px"><button type="button" class="sm" data-act="even">Split evenly</button></div></div></div>' +
+      '<div class="fw-card"><h2>Teams</h2><p class="fw-note" style="margin:-6px 0 10px">Used by Teams challenges, and by head-to-head or bracket challenges played as teams.</p>' +
+      '<div class="fw-bar" id="t-list">' + teamDraft.map(function (t, i) {
+        var n = t.members.length;
+        return '<label>Team ' + (i + 1) + ' (' + n + ')<span style="display:flex;gap:4px"><input data-tname="' + esc(t.id) + '" value="' + esc(t.name) + '" style="width:160px"><button type="button" class="sm danger" data-act="tdel" data-arg="' + esc(t.id) + '">×</button></span></label>';
+      }).join('') + '<button type="button" class="sm" data-act="tadd">+ Add team</button></div>' +
+      (groups.length ? '<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--blue)">Make teams from MyGeotab groups</summary><div class="fw-checks">' + groups.map(function (g) {
+        return '<label><input type="checkbox" data-grp="' + esc(g) + '">' + esc(meta.gnames[g]) + ' <span class="sub">(' + gcount[g] + ')</span></label>';
+      }).join('') + '</div><button type="button" class="sm" data-act="tgroups">Replace teams with ticked groups</button></details>' : '') +
+      '<h3 style="margin-top:14px">Who is on which team</h3><div style="max-height:360px;overflow:auto">' + people.map(function (p) {
+        return '<div class="fw-trow"><span>' + esc(p.name) + '</span><select data-member="' + esc(p.id) + '"><option value="">No team</option>' + teamDraft.map(function (t) { return '<option value="' + esc(t.id) + '"' + (teamOf[p.id] === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></div>';
+      }).join('') + '</div></div>' +
+      '<div class="fw-bar"><button type="button" class="primary" data-act="ssave">Save scoring &amp; teams</button><span id="s-msg" class="sub"></span></div>';
   }
+  function afterScoring() { $('s-by').value = S.settings.scoreBy; $('s-names').value = S.settings.names; $('s-snames').value = S.settings.screenNames; updateTotal(); }
   function readRuleInputs() {
     return Array.prototype.map.call(document.querySelectorAll('#s-rules input[type=checkbox]'), function (c) {
       var w = c.checked ? Math.max(0, parseInt(document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]').value, 10) || 0) : 0;
@@ -542,90 +1073,280 @@ window.fwChalEnsureStyle();
     if (el) { el.textContent = '· total ' + t + '%'; el.className = 'fw-total ' + (t === 100 ? 'ok' : 'bad'); }
     return t;
   }
+  function readTeamInputs() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tname]'), function (inp) { var t = teamDraft.find(function (x) { return x.id === inp.dataset.tname; }); if (t) t.name = inp.value.trim() || t.name; });
+    teamDraft.forEach(function (t) { t.members = []; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-member]'), function (sel) { var t = teamDraft.find(function (x) { return x.id === sel.value; }); if (t) t.members.push(sel.dataset.member); });
+  }
 
-  // ---------- rendering: driver (Geotab Drive) ----------
-  async function renderDriver() {
-    var meId = null;
-    if (settings.scoreBy === 'vehicle') meId = driveState && driveState.device && driveState.device.id;
-    else {
-      var sess = await getSession();
-      if (window.__fwDemoMe) meId = window.__fwDemoMe;
-      else if (sess.userName) {
-        var u = await call('Get', { typeName: 'User', search: { name: sess.userName } }).catch(function () { return []; });
-        meId = u[0] && u[0].id;
-      }
+  // ---------- driver details drawer (MyGeotab) ----------
+  function openDetail(id, ind) {
+    var list = ind || !R.ent.teams ? R.indiv : R.list;
+    var x = list.find(function (p) { return p.id === id; }) || R.indiv.find(function (p) { return p.id === id; }); if (!x) return;
+    var isTeam = R.ent.teams && list === R.list;
+    var d = $('fw-detail');
+    d.innerHTML = '<button type="button" class="fw-x" data-act="close">Close</button><h2 style="font-size:18px">' + esc(x.name) + (isTeam ? ' <span class="pill info">team</span>' : '') + '</h2>' +
+      '<div class="fw-hero" style="margin:12px 0">' + ring(x.score) + '<div>' +
+      '<div style="font-size:15px">' + (x.rank ? medal(x.rank, true) + ' Rank <b>' + x.rank + '</b> of ' + list.filter(function (p) { return p.qualified; }).length : 'Not ranked yet (needs ' + fmt(x.need) + ' mi)') + '</div>' +
+      '<div class="sub" style="margin-top:4px">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events · ' + arrow(x.delta) + ' vs before</div>' +
+      '<div style="margin-top:6px">' + badges(x) + trendPill(x.mom) + '</div><div style="margin-top:6px">' + spark(x.series, 160, 34) + '</div></div></div>' +
+      (isTeam ? '<h2>Team members</h2>' + boardTable(R.indiv.filter(function (p) { return R.ent.teamOf[p.id] === x.id; }), 'full', null, { compact: true, ind: true }) : focusHtml(x)) +
+      ruleBars(x) + '<h2 style="margin-top:16px">Latest events</h2>' + eventsTable(x.events.slice(0, 25));
+    d.hidden = false;
+  }
+
+  // ---------- driver view (Geotab Drive) ----------
+  function myEntrant() { if (!meId) return null; return R.ent.teams ? R.ent.teamOf[meId] || null : meId; }
+  function prizeRaceMe(me) {
+    if (!R.prizes.length) return '';
+    var my = R.list.find(function (x) { return x.id === me; });
+    var lines = R.prizes.map(function (P) {
+      var pz = P.pz, txt = '';
+      var inLead = P.leaders.some(function (l) { return l.id === me; }), inChase = P.chasers.some(function (l) { return l.id === me; });
+      if (pz.kind === 'place') {
+        var pos = R.order.findIndex(function (o) { return o.id === me; }) + 1, N = +pz.value || 1, h = R.order[N - 1];
+        if (R.bracket && !R.bracket.champion && N <= 2) txt = R.bracket.eliminated[me] ? 'You\'re out of the bracket.' : 'You\'re still in. Keep winning rounds.';
+        else if (!pos) txt = 'Drive enough miles to get ranked.';
+        else if (pos <= N) txt = pos === N ? 'You\'re holding it right now (' + ordinal(pos) + ').' : 'You\'re ahead of it at ' + ordinal(pos) + '.';
+        else txt = 'You\'re ' + ordinal(pos) + '. ' + (h && my && h.val != null && my.score != null && !R.h2h && !R.bracket ? fmt(h.val - my.score, 1) + ' points behind ' + ordinal(N) + '.' : ordinal(N) + ' is ' + esc(nameFor(h && h.id, S.settings.names, me)) + '.');
+      } else if (pz.kind === 'threshold') {
+        var X = +pz.value || 95;
+        txt = !my || my.score == null ? 'Drive enough miles to get a score.' : my.score >= X ? 'On track: ' + fmt(my.score, 1) + ' (need ' + X + ').' : fmt(X - my.score, 1) + ' points to go (you\'re at ' + fmt(my.score, 1) + ').';
+      } else if (pz.kind === 'improved') txt = my && my.delta != null ? 'You\'re ' + (my.delta >= 0 ? 'up ' : 'down ') + fmt(Math.abs(my.delta), 1) + '. ' + (inLead ? 'You lead!' : 'Leader: ' + (P.leaders[0] ? P.leaders[0].txt : '—') + '.') : 'Not enough driving before the challenge to compare.';
+      else if (pz.kind === 'clean') txt = my && my.events.length === 0 ? 'Still clean. Keep it that way!' : 'You have ' + (my ? my.events.length : 0) + ' events, so this one is out of reach.';
+      else if (pz.kind === 'weekly') { var k = P.leaders.filter(function (l) { return l.id === me; }).length; txt = k ? 'You\'ve topped ' + k + ' round' + (k === 1 ? '' : 's') + '.' : 'Top a round to win it.'; }
+      return '<li' + (inLead ? ' class="me"' : '') + '><span><b style="color:var(--gold)">' + esc(pz.text || 'Prize') + '</b> · ' + esc(P.title) + '</span><span>' + txt + (inChase ? ' <span class="pill info">close</span>' : '') + '</span></li>';
+    });
+    return '<div class="fw-card"><h2>Prize race: where you stand</h2><div class="fw-prize" style="background:none;border:0;padding:0"><ul>' + lines.join('') + '</ul></div></div>';
+  }
+  function driverTop(me, myInd) {
+    var d = R.def;
+    if (d.type === 'h2h') {
+      var rows = R.h2h.table, T = rows.find(function (x) { return x.id === me; });
+      var cur = R.h2h.schedule.find(function (s) { return s.round.status === 'live'; });
+      var nxt = R.h2h.schedule.find(function (s) { return s.round.status === 'next'; });
+      var m = cur && cur.matches.find(function (x) { return x.a === me || x.b === me; });
+      var nm = nxt && nxt.matches.find(function (x) { return x.a === me || x.b === me; });
+      var opp = m ? (m.a === me ? m.b : m.a) : null, mine = m ? (m.a === me ? m.sa : m.sb) : null, theirs = m ? (m.a === me ? m.sb : m.sa) : null;
+      var lead = m && m.winner === me;
+      return '<div class="fw-card"><h2>This round' + (cur ? ' · ends ' + shortDay(new Date(cur.round.end - 1)) : '') + '</h2>' +
+        (m && opp ? '<div class="fw-vs"><div class="side' + (lead ? ' lead' : '') + '"><span>You</span><b style="color:' + scoreColor(mine) + '">' + fmt(mine, 1) + '</b></div><div class="x">VS</div><div class="side' + (!lead && m.winner ? ' lead' : '') + '"><span>' + esc(nameFor(opp, S.settings.names, me)) + '</span><b style="color:' + scoreColor(theirs) + '">' + fmt(theirs, 1) + '</b></div></div>' +
+          '<p class="fw-note" style="text-align:center">' + (mine == null ? 'Drive at least ' + fmt(S.settings.minMilesWeek * R.def.roundDays / 7) + ' miles this round to get a score.' : lead ? 'You\'re winning this round. Keep it clean!' : m.winner ? 'You\'re behind. Clean driving the rest of the round can flip it.' : 'All square.') + '</p>' :
+          m ? '<p class="fw-empty">You have a bye this round.</p>' : '<p class="fw-empty">You\'re not in this league.</p>') +
+        (T ? '<div class="fw-kpis" style="margin-top:12px;margin-bottom:0"><div class="fw-kpi"><b>' + T.w + '-' + T.l + (T.t ? '-' + T.t : '') + '</b><span>Your record</span></div><div class="fw-kpi"><b>' + ordinal(T.rank) + '</b><span>In the league</span></div><div class="fw-kpi"><b>' + T.streakTxt + '</b><span>Streak</span></div>' +
+          '<div class="fw-kpi"><b style="font-size:17px">' + (nm ? esc(nameFor(nm.a === me ? nm.b : nm.a, S.settings.names, me)) : '—') + '</b><span>Next opponent</span></div></div>' : '') + '</div>';
     }
-    var me = meId && data.list.find(function (x) { return x.id === meId; });
-    var top = data.qualified.slice(0, 10);
-    if (me && me.qualified && top.indexOf(me) < 0) top = top.concat([me]);
-    var vn = data.raw.vnames, rn = {}; data.raw.rules.forEach(function (r) { rn[r.id] = r.name; });
-    $('v-driver').innerHTML = banner() +
-      (me ? '<div class="fw-card" style="margin-bottom:14px"><div class="fw-hero">' + ring(me.score) + '<div style="flex:1;min-width:220px">' +
-        '<div style="font-size:18px;font-weight:650">' + (me.rank ? medal(me.rank, true) + ' You are #' + me.rank + ' of ' + data.qualified.length : 'Drive ' + fmt(Math.max(0, settings.minMiles - me.miles)) + ' more miles to get ranked') + '</div>' +
-        '<div class="sub" style="margin-top:4px">' + fmt(me.miles) + ' mi · ' + me.events.length + ' events' + (me.delta != null ? ' · ' + (me.delta >= 0 ? '<span class="up">up ' : '<span class="down">down ') + fmt(Math.abs(me.delta), 1) + '</span> from before' : '') + '</div>' +
-        '<div style="margin-top:6px">' + me.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join('') + '</div>' +
-        focusHtml(me) + '</div></div>' + ruleBars(me) + '</div>' :
-        '<div class="fw-card" style="margin-bottom:14px"><p class="fw-empty">No driving found for you in this challenge yet. Make sure you are logged in as the driver on this vehicle.</p></div>') +
-      '<div class="fw-card" style="margin-bottom:14px"><h2>Top drivers</h2>' + podium(settings.names, meId, false) + boardTable(top, settings.names, meId, { compact: true }) + '</div>' +
-      (me ? '<div class="fw-card"><h2>Your latest events</h2>' + eventsTable(me.events.slice(0, 10), vn, rn) + '</div>' : '');
+    if (d.type === 'bracket') {
+      var B = R.bracket, out = B.eliminated[me], champ = B.champion === me, inB = B.seedOf[me];
+      var live = null; B.cols.forEach(function (c) { c.matches.forEach(function (x) { if ((x.a === me || x.b === me) && (x.status === 'live')) live = { c: c, m: x }; }); });
+      var msg = !inB ? 'You\'re not in this bracket.' : champ ? 'You\'re the champion!' : out ? 'You were knocked out in the ' + B.cols[out - 1].name + '.' : live ? live.c.name + ': you vs ' + esc(nameFor(live.m.a === me ? live.m.b : live.m.a, S.settings.names, me)) : 'You\'re through to the next round.';
+      var vs = '';
+      if (live) {
+        var a = live.m.a === me, ms = a ? live.m.sa : live.m.sb, ts = a ? live.m.sb : live.m.sa, ld = live.m.lead === me;
+        vs = '<div class="fw-vs" style="margin-top:10px"><div class="side' + (ld ? ' lead' : '') + '"><span>You (seed ' + inB + ')</span><b style="color:' + scoreColor(ms) + '">' + fmt(ms, 1) + '</b></div><div class="x">VS</div><div class="side' + (!ld ? ' lead' : '') + '"><span>' + esc(nameFor(a ? live.m.b : live.m.a, S.settings.names, me)) + '</span><b style="color:' + scoreColor(ts) + '">' + fmt(ts, 1) + '</b></div></div>' +
+          '<p class="fw-note" style="text-align:center">' + (ld ? 'You\'re moving on if it ends now.' : 'You\'re behind. A tie goes to the better seed.') + ' Round ends ' + shortDay(new Date(live.c.round.end - 1)) + '.</p>';
+      }
+      return '<div class="fw-card"><h2>Your bracket</h2><div style="font-size:17px;font-weight:650">' + msg + '</div>' + vs + '</div>';
+    }
+    if (d.type === 'teams') {
+      var tm = R.list.find(function (x) { return x.id === me; });
+      return '<div class="fw-card"><div class="fw-hero">' + ring(tm ? tm.score : null, 'team score') + '<div style="flex:1;min-width:220px">' +
+        (tm ? '<div style="font-size:18px;font-weight:650">' + (tm.rank ? medal(tm.rank, true) + ' ' + esc(tm.name) + ' is #' + tm.rank + ' of ' + R.qualified.length : esc(tm.name) + ' is not ranked yet') + '</div>' +
+          '<div class="sub" style="margin-top:4px">' + tm.members + ' drivers · ' + fmt(tm.miles) + ' mi · ' + arrow(tm.mom) + ' momentum</div>' +
+          '<div class="sub" style="margin-top:6px">Your own score: <b style="color:' + scoreColor(myInd && myInd.score) + '">' + fmt(myInd && myInd.score, 1) + '</b>' + (myInd && tm.score != null && myInd.score != null ? (myInd.score >= tm.score ? ' (helping the team)' : ' (below the team average; your clean miles lift everyone)') : '') + '</div>' :
+          '<div class="sub">You\'re not on a team in this challenge.</div>') + '</div></div></div>';
+    }
+    var x = R.list.find(function (p) { return p.id === me; });
+    return x ? '<div class="fw-card"><div class="fw-hero">' + ring(x.score) + '<div style="flex:1;min-width:220px">' +
+      '<div style="font-size:18px;font-weight:650">' + (x.rank ? medal(x.rank, true) + ' You are #' + x.rank + ' of ' + R.qualified.length : 'Drive ' + fmt(Math.max(0, x.need - x.miles)) + ' more miles to get ranked') + '</div>' +
+      '<div class="sub" style="margin-top:4px">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events · ' + arrow(x.delta) + ' from before</div>' +
+      '<div style="margin-top:6px">' + badges(x) + trendPill(x.mom) + '</div></div></div></div>' : '<div class="fw-card"><p class="fw-empty">No driving found for you in this challenge yet. Make sure you are logged in as the driver on this vehicle.</p></div>';
+  }
+  function viewDriver() {
+    if (R.upcoming) return banner() + '<div class="fw-card"><h2>Starts ' + niceDay(R.start) + '</h2><p class="sub">' + TYPES[R.def.type].desc + '</p></div>' + (R.def.prizes.length ? '<div class="fw-card"><h2>Up for grabs</h2><ul>' + R.def.prizes.map(function (p) { return '<li><b>' + esc(p.text) + '</b>: ' + esc(prizeTitle(R.def, p)) + '</li>'; }).join('') + '</ul></div>' : '');
+    var me = myEntrant(), myInd = R.indiv.find(function (x) { return x.id === meId; });
+    var myRow = R.list.find(function (x) { return x.id === me; });
+    var trend = myInd ? '<div class="fw-card"><h2>My trend</h2><div class="fw-hero" style="gap:16px">' + spark(myInd.series, 260, 60) + '<div class="sub">' +
+      R.rounds.filter(function (r) { return r.status !== 'next'; }).map(function (r, k) { return shortDay(r.start) + ': <b style="color:' + scoreColor(myInd.series[k]) + '">' + fmt(myInd.series[k], 1) + '</b>'; }).join(' · ') +
+      '<div style="margin-top:4px">' + trendPill(myInd.mom) + ' ' + (myInd.mom == null ? '' : myInd.mom >= 2 ? 'Your last 7 days are better than your average. Nice.' : myInd.mom <= -2 ? 'Your last 7 days slipped. Check your focus below.' : 'Holding steady.') + '</div></div></div>' +
+      focusHtml(myInd) + ruleBars(myInd) + '</div>' : '';
+    var board;
+    if (R.def.type === 'h2h') board = '<div class="fw-card"><h2>League table</h2>' + leagueTable(R.h2h.table, S.settings.names, me, false) + '</div>';
+    else if (R.def.type === 'bracket') board = bracketHtml(S.settings.names, me, false);
+    else {
+      var top = R.qualified.slice(0, 10); if (myRow && myRow.qualified && top.indexOf(myRow) < 0) top = top.concat([myRow]);
+      board = '<div class="fw-card"><h2>' + (R.ent.teams ? 'Team standings' : 'Top drivers') + '</h2>' + podium(R.list, S.settings.names, me, false) + boardTable(top, S.settings.names, me, { compact: true }) + '</div>';
+    }
+    return banner() + driverTop(me, myInd) + prizeRaceMe(me) + trend + board +
+      (myInd ? '<div class="fw-card"><h2>My latest events</h2>' + eventsTable(myInd.events.slice(0, 10)) + '</div>' : '');
+  }
+  function renderChips() {
+    var list = S.defs.filter(function (d) { var st = statusOf(d); return st !== 'finished' || (Date.now() - parseDay(d.end, true)) < 14 * DAY; });
+    $('fw-chips').hidden = list.length < 2;
+    $('fw-chips').innerHTML = list.map(function (d) { return '<button type="button" data-chip="' + esc(d.id) + '" class="' + (d.id === curId ? 'on' : '') + '">' + esc(d.name) + '</button>'; }).join('');
   }
 
   // ---------- big screen ----------
   function renderScreen() {
-    var el = $('fw-screen');
-    el.innerHTML = '<button type="button" class="fw-x" data-close-screen="1">Exit</button><h1>' + esc(settings.challenge.name) + '</h1>' +
-      '<p class="sub">Updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + ' · Fleet average ' + (data.avg == null ? '—' : fmt(data.avg, 1)) + '</p>' +
-      podium(settings.screenNames, null, false) + boardTable(data.qualified.slice(3, 13), settings.screenNames, null, { compact: true });
+    var mode = S.settings.screenNames, body;
+    if (R.upcoming) body = '<p class="sub">Starts ' + niceDay(R.start) + '</p>';
+    else if (R.def.type === 'h2h') {
+      var cur = R.h2h.schedule.find(function (s) { return s.round.status === 'live'; });
+      body = (cur ? '<div class="fw-card"><h2>This round</h2>' + matchList(cur.matches, mode, null) + '</div>' : '') + '<div class="fw-card">' + leagueTable(R.h2h.table.slice(0, 12), mode, null, false) + '</div>';
+    } else if (R.def.type === 'bracket') body = bracketHtml(mode, null, true);
+    else body = podium(R.list, mode, null, false) + '<div class="fw-card">' + boardTable(R.qualified.slice(3, 13), mode, null, { compact: true }) + '</div>';
+    var prizes = R.prizes && R.prizes.length ? '<div class="fw-card"><h2>Prize race</h2>' + prizeCardsCompact(mode) + '</div>' : '';
+    $('fw-screen').innerHTML = '<button type="button" class="fw-x" data-act="exitbig">Exit</button><h1>' + esc(R.def.name) + '</h1>' +
+      '<p class="sub">' + TYPES[R.def.type].label + ' · updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + (R.avg != null ? ' · average ' + fmt(R.avg, 1) : '') + '</p>' + body + prizes;
+  }
+  function prizeCardsCompact(mode) {
+    return '<div class="fw-prizes">' + R.prizes.map(function (P) {
+      var l = P.leaders[0];
+      return '<div class="fw-prize"><div class="what">' + esc(P.pz.text || 'Prize') + '</div><div class="how">' + esc(P.title) + '</div><div style="font-size:18px;margin-top:6px">' + (l ? esc(nameFor(l.id, mode)) + (P.leaders.length > 1 ? ' +' + (P.leaders.length - 1) : '') : '—') + '</div></div>';
+    }).join('') + '</div>';
   }
   function openScreen() {
-    if (!data) return;
+    if (!R) return;
     renderScreen(); $('fw-screen').hidden = false;
     var el = $('fw-screen'); if (el.requestFullscreen) el.requestFullscreen().catch(function () { });
     clearInterval(screenTimer);
-    screenTimer = setInterval(function () { refresh(true).then(function () { if (!$('fw-screen').hidden) renderScreen(); }); }, 5 * 60000);
+    screenTimer = setInterval(function () { rawCache = {}; refresh(true).then(function () { if (!$('fw-screen').hidden) renderScreen(); }); }, 5 * 60000);
   }
   function closeScreen() {
     $('fw-screen').hidden = true; clearInterval(screenTimer);
     if (document.fullscreenElement) document.exitFullscreen().catch(function () { });
   }
 
-  // ---------- flow ----------
-  function show(tab) {
-    view = tab;
-    ['board', 'attn', 'settings', 'driver'].forEach(function (t) { $('v-' + t).hidden = t !== tab; });
-    Array.prototype.forEach.call($('fw-tabs').children, function (c) { c.classList.toggle('on', c.dataset.tab === tab); });
-    if (tab === 'settings') renderSettings();
-    else if (data) render();
+  // ---------- export ----------
+  function csvCell(v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function toCsv(rows) { return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'); }
+  function download(name, text) {
+    var blob = new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
+  function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'challenge'; }
+  function exportCurrent() {
+    if (loading || !R) { status('Still loading. Try again in a moment.', true); return; }
+    if (R.upcoming) { status('Nothing to export yet: this challenge hasn\'t started.', true); return; }
+    var d = R.def, rows = [], rs = R.rounds.filter(function (r) { return r.status !== 'next'; });
+    rows.push(['Fleet Wolf Driver Challenge']);
+    rows.push(['Challenge', d.name], ['Type', TYPES[d.type].label], ['Dates', d.start + ' to ' + d.end], ['Exported', new Date().toLocaleString()],
+      ['Scored on', pickedRules().map(function (r) { return r.name + ' ' + r.weight + '%'; }).join('; ')], ['Points per event per 100 mi', S.settings.penalty], ['Miles per week to be ranked', S.settings.minMilesWeek], []);
+    rows.push([R.ent.teams ? 'TEAM STANDINGS' : 'STANDINGS']);
+    rows.push(['Rank', R.ent.teams ? 'Team' : 'Driver', 'Score', 'Change vs before', 'Momentum (last 7 days)', 'Miles', 'Events', 'Events per 100 mi', 'Badges'].concat(pickedRules().map(function (r) { return r.name + ' events'; })).concat(rs.map(function (r) { return 'Round ' + shortDay(r.start); })));
+    R.list.forEach(function (x) {
+      rows.push([x.rank || '', x.name, x.score, x.delta, x.mom, Math.round(x.miles), x.events.length, x.rate.toFixed(2), x.badges.map(function (b) { return b[1]; }).join('; ')]
+        .concat(x.byRule.map(function (r) { return r.count; })).concat(x.series));
+    });
+    if (R.ent.teams) {
+      rows.push([], ['DRIVERS'], ['Rank', 'Driver', 'Team', 'Score', 'Miles', 'Events']);
+      R.indiv.forEach(function (x) { rows.push([x.rank || '', x.name, R.ent.name(R.ent.teamOf[x.id]) || '', x.score, Math.round(x.miles), x.events.length]); });
+    }
+    if (R.h2h) {
+      rows.push([], ['LEAGUE TABLE'], ['Rank', 'Name', 'W', 'L', 'T', 'Win %', 'Avg round score', 'Streak']);
+      R.h2h.table.forEach(function (x) { rows.push([x.rank, x.name, x.w, x.l, x.t, x.gp ? Math.round(x.pct * 100) : '', x.avg == null ? '' : x.avg.toFixed(1), x.streakTxt]); });
+      rows.push([], ['SCHEDULE AND RESULTS'], ['Round', 'Starts', 'Ends', 'Home', 'Home score', 'Away', 'Away score', 'Result']);
+      R.h2h.schedule.forEach(function (s) {
+        s.matches.forEach(function (m) {
+          rows.push([s.round.i + 1, ymd(s.round.start), ymd(new Date(s.round.end - 1)), entrantName(R, m.a), m.sa, entrantName(R, m.b), m.sb,
+            m.status === 'bye' ? 'Bye' : m.status === 'next' ? 'Scheduled' : m.status === 'live' ? 'In progress' : m.winner ? entrantName(R, m.winner) + ' won' : 'Tie']);
+        });
+      });
+    }
+    if (R.bracket) {
+      rows.push([], ['BRACKET'], ['Round', 'Starts', 'Seed', 'Name', 'Score', 'Seed', 'Name', 'Score', 'Winner']);
+      R.bracket.cols.forEach(function (c) {
+        c.matches.forEach(function (m) {
+          if (m.status === 'empty') return;
+          rows.push([c.name, ymd(c.round.start), m.seedA || '', m.a === undefined ? 'TBD' : entrantName(R, m.a), m.sa, m.seedB || '', m.b === undefined ? 'TBD' : entrantName(R, m.b), m.sb, m.winner ? entrantName(R, m.winner) : m.status === 'live' ? 'In progress' : '']);
+        });
+      });
+      rows.push(['Champion', R.bracket.champion ? entrantName(R, R.bracket.champion) : 'Not decided']);
+    }
+    if (R.prizes.length) {
+      rows.push([], ['PRIZES'], ['Prize', 'How', 'Status', 'Winner / on track', 'Closest']);
+      R.prizes.forEach(function (P) { rows.push([P.pz.text, P.title, P.final ? 'Won' : 'Trending', P.leaders.map(function (l) { return l.name + ' (' + l.txt + ')'; }).join('; '), P.chasers.map(function (l) { return l.name + ' (' + l.txt + ')'; }).join('; ')]); });
+    }
+    download(slug(d.name) + '-' + ymd(new Date()) + '.csv', toCsv(rows));
+    status('Exported ' + d.name + ' to CSV.');
+  }
+  function exportPast(id) {
+    var r = S.results.find(function (x) { return x.id === id; }); if (!r) return;
+    var rows = [['Fleet Wolf Driver Challenge: saved results'], ['Challenge', r.name], ['Type', TYPES[r.type] ? TYPES[r.type].label : r.type], ['Dates', r.start + ' to ' + r.end], ['Saved', r.savedAt], [], ['Rank', 'Name', 'Score / record']];
+    r.top.forEach(function (t, i) { rows.push([i + 1, t.name, t.val]); });
+    rows.push([], ['Prize', 'How', 'Winners']);
+    r.winners.forEach(function (w) { rows.push([w.prize, w.how, w.names.join('; ')]); });
+    download(slug(r.name) + '-results.csv', toCsv(rows));
+  }
+  async function archive() {
+    var res = {
+      id: uid('r'), challengeId: R.def.id, name: R.def.name, type: R.def.type, start: R.def.start, end: R.def.end, final: R.finished, savedAt: new Date().toLocaleString(),
+      top: R.order.slice(0, 20).map(function (o) { return { name: o.name, val: o.txt }; }),
+      winners: R.prizes.map(function (P) { return { prize: P.pz.text || 'Prize', how: P.title, names: P.leaders.slice(0, 10).map(function (l) { return l.name; }) }; })
+    };
+    S.results = S.results.filter(function (x) { return !(x.challengeId === res.challengeId && !x.final && res.final); });
+    S.results.push(res);
+    try { var where = await saveRec('result', res); status('Saved to Past results' + (where === 'local' ? ' (this browser only)' : '') + '.'); }
+    catch (e) { status('Couldn\'t save results: ' + e.message, true); }
+  }
+
+  // ---------- flow ----------
   function render() {
-    if (!data) return;
-    if (isDrive) return renderDriver();
-    if (view === 'board') renderBoard();
-    if (view === 'attn') renderAttn();
+    var v = $('fw-view');
+    if (isDrive) { v.innerHTML = R ? viewDriver() : ''; renderChips(); return; }
+    renderPicker(); renderTabs();
+    if (tab === 'edit') { v.innerHTML = viewEdit(); afterEdit(); return; }
+    if (tab === 'scoring') { v.innerHTML = viewScoring(); afterScoring(); return; }
+    if (tab === 'past') { v.innerHTML = viewPast(); return; }
+    if (!R) { v.innerHTML = ''; return; }
+    if (R.upcoming) { v.innerHTML = banner() + '<div class="fw-card"><h2>This challenge starts ' + niceDay(R.start) + '</h2><p class="sub">' + TYPES[R.def.type].desc + '</p></div>' + (tab === 'prizes' ? '' : ''); return; }
+    if (tab === 'schedule' && !R.h2h) tab = 'standings';
+    v.innerHTML = tab === 'schedule' ? viewSchedule() : tab === 'trends' ? viewTrends() : tab === 'prizes' ? viewPrizes() : tab === 'attn' ? viewAttn() : viewStandings();
   }
   async function refresh(quiet) {
     if (loading) return; loading = true;
     try {
+      var def = currentDef();
+      if (!def) { R = null; render(); return; }
+      if (!pickedRules().length) { R = null; status('No rules picked yet. Open Scoring & teams and pick at least one rule.', true); if (!isDrive) { tab = 'scoring'; render(); } return; }
       if (!quiet) status('Loading…');
-      data = build(await loadData());
-      status('Scored ' + data.list.length + (settings.scoreBy === 'vehicle' ? ' vehicles' : ' drivers') + ' · updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
+      R = await compute(def);
+      status(R.upcoming ? 'Upcoming challenge.' : 'Scored ' + R.list.length + (R.ent.teams ? ' teams' : S.settings.scoreBy === 'vehicle' ? ' vehicles' : ' drivers') + ' · updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + (S.mode === 'local' ? ' · settings saved in this browser only' : ''));
+      $('fw-title').textContent = isDrive ? def.name : 'Driver Challenge';
       render();
-    } catch (e) {
-      status(e.message, true);
-      if (!isDrive && /No rules picked/.test(e.message)) show('settings');
-    } finally { loading = false; }
+    } catch (e) { status(e.message, true); }
+    finally { loading = false; }
+  }
+  function choose(id) {
+    curId = id; try { localStorage.setItem('fwChalCur:' + window.__fwDb, id); } catch (e) { }
+    $('fw-detail').hidden = true;
+    if (!isDrive && (tab === 'edit')) editDef = clone(currentDef());
+    if (!isDrive && tab === 'schedule' && currentDef().type !== 'h2h') tab = 'standings';
+    refresh();
   }
 
   async function start() {
     window.fwChalEnsureStyle();
+    rawCache = {};
     var sess = await getSession(); window.__fwDb = sess.database || 'db';
-    await loadSettings();
-    $('fw-title').textContent = settings.challenge.name;
-    if (isDrive) {
-      $('fw-mgr-bar').hidden = true; $('fw-tabs').hidden = true;
-      $('fw-sub').textContent = 'Your score, your rank and the one habit to work on.';
-      view = 'driver'; ['board', 'attn', 'settings'].forEach(function (t) { $('v-' + t).hidden = true; }); $('v-driver').hidden = false;
+    await loadStore();
+    await loadMeta();
+    if (!S.defs.length) {
+      var d = monthDef(); S.defs.push(d);
+      if (!isDrive) saveRec('def', d).catch(function () { });
     }
+    if (S.settings.__suggested) { delete S.settings.__suggested; if (!isDrive) saveRec('settings', S.settings).catch(function () { }); }
+    if (isDrive) {
+      $('fw-mgr-bar').hidden = true;
+      $('fw-sub').textContent = 'Your score, your rank, your prizes and the one habit to work on.';
+      if (S.settings.scoreBy === 'vehicle') meId = driveState && driveState.device && driveState.device.id;
+      else if (window.__fwDemoMe) meId = window.__fwDemoMe;
+      else if (sess.userName) { var u = await call('Get', { typeName: 'User', search: { name: sess.userName } }).catch(function () { return []; }); meId = u[0] && u[0].id; }
+    }
+    var saved = null; try { saved = localStorage.getItem('fwChalCur:' + window.__fwDb); } catch (e) { }
+    var live = S.defs.filter(function (d) { return statusOf(d) === 'live'; });
+    curId = S.defs.some(function (d) { return d.id === saved; }) ? saved : (live[0] || S.defs[0]).id;
     await refresh();
   }
 
@@ -633,48 +1354,112 @@ window.fwChalEnsureStyle();
   var root = document.getElementById('fwChal');
   root.addEventListener('click', async function (e) {
     var t = e.target;
-    var tabBtn = t.closest('#fw-tabs button'); if (tabBtn) return show(tabBtn.dataset.tab);
-    if (t.closest('#fw-refresh')) return refresh();
-    if (t.closest('#fw-big')) return openScreen();
-    if (t.closest('[data-close-screen]')) return closeScreen();
-    if (t.closest('[data-close]')) { $('fw-detail').hidden = true; return; }
-    var row = t.closest('[data-id]'); if (row && !isDrive && !t.closest('#fw-screen')) return openDetail(row.dataset.id);
-    var q = t.closest('[data-quick]');
-    if (q) {
-      var n = new Date(), a, b;
-      if (q.dataset.quick === 'week') { a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7)); b = new Date(a.getTime() + 6 * DAY); }
-      if (q.dataset.quick === 'month') { a = new Date(n.getFullYear(), n.getMonth(), 1); b = new Date(n.getFullYear(), n.getMonth() + 1, 0); }
-      if (q.dataset.quick === 'quarter') { var qs = Math.floor(n.getMonth() / 3) * 3; a = new Date(n.getFullYear(), qs, 1); b = new Date(n.getFullYear(), qs + 3, 0); }
-      $('s-start').value = ymd(a); $('s-end').value = ymd(b); return;
+    var tb = t.closest('#fw-tabs button');
+    if (tb) {
+      tab = tb.dataset.tab; $('fw-detail').hidden = true;
+      if (tab === 'edit') editDef = clone(currentDef());
+      if (tab === 'scoring') teamDraft = null;
+      return render();
     }
-    if (t.closest('#s-even')) {
-      var boxes = document.querySelectorAll('#s-rules input[type=checkbox]:checked'), k = boxes.length; if (!k) return;
-      Array.prototype.forEach.call(boxes, function (c, i) { document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]').value = Math.floor(100 / k) + (i < 100 % k ? 1 : 0); });
-      return updateTotal();
+    var chip = t.closest('[data-chip]'); if (chip) return choose(chip.dataset.chip);
+    var b = t.closest('[data-act]');
+    if (b) {
+      var act = b.dataset.act, arg = b.dataset.arg;
+      if (act === 'refresh') { rawCache = {}; return refresh(); }
+      if (act === 'big') return openScreen();
+      if (act === 'exitbig') return closeScreen();
+      if (act === 'close') { $('fw-detail').hidden = true; return; }
+      if (act === 'csv') return exportCurrent();
+      if (act === 'print') return window.print();
+      if (act === 'archive') return archive();
+      if (act === 'pastcsv') return exportPast(arg);
+      if (act === 'pastdel') {
+        if (!confirm('Delete these saved results? This can\'t be undone.')) return;
+        S.results = S.results.filter(function (x) { return x.id !== arg; });
+        await removeRec('result', arg).catch(function (err) { status(err.message, true); });
+        return render();
+      }
+      if (act === 'new') { editDef = monthDef(); editDef.type = null; tab = 'edit'; return render(); }
+      if (act === 'type' && !editDef.type) { editDef = typeDefaults(arg); return render(); }
+      if (act === 'type') { readEdit(); editDef.type = arg; if (arg === 'h2h' && editDef.roundDays === 1) editDef.roundDays = 7; editDef.entrants = []; return render(); }
+      if (act === 'quick') {
+        readEdit();
+        var n = new Date(), a, z;
+        if (arg === 'week') { a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7)); z = new Date(a.getTime() + 6 * DAY); }
+        if (arg === 'month') { a = new Date(n.getFullYear(), n.getMonth(), 1); z = new Date(n.getFullYear(), n.getMonth() + 1, 0); }
+        if (arg === 'quarter') { var qs = Math.floor(n.getMonth() / 3) * 3; a = new Date(n.getFullYear(), qs, 1); z = new Date(n.getFullYear(), qs + 3, 0); }
+        if (arg === '8w') { a = new Date(n.getFullYear(), n.getMonth(), n.getDate() + ((8 - n.getDay()) % 7 || 7)); z = new Date(a.getTime() + 56 * DAY - DAY); editDef.roundDays = 7; }
+        editDef.start = ymd(a); editDef.end = ymd(z); return render();
+      }
+      if (act === 'padd') { readEdit(); editDef.prizes.push({ kind: 'place', value: editDef.prizes.filter(function (p) { return p.kind === 'place'; }).length + 1, text: '' }); return render(); }
+      if (act === 'pstd') { readEdit(); [['1', '1st place prize'], ['2', '2nd place prize'], ['3', '3rd place prize']].forEach(function (p) { editDef.prizes.push({ kind: 'place', value: p[0], text: p[1] }); }); return render(); }
+      if (act === 'pdel') { readEdit(); editDef.prizes.splice(+arg, 1); return render(); }
+      if (act === 'redraw') { readEdit(); editDef.entrants = []; $('e-msg').textContent = 'Entrants will be redrawn when you save.'; return; }
+      if (act === 'esave') {
+        readEdit(); var d = editDef, msg = $('e-msg');
+        if (!d.start || (d.type !== 'bracket' && (!d.end || d.end < d.start))) { msg.textContent = 'Check the start and end dates.'; return; }
+        if (usesTeams(d) && S.settings.teams.length < 2) { msg.textContent = 'Set up at least 2 teams first (Scoring & teams tab).'; return; }
+        if (d.type === 'bracket') { if (d.entrants.length) fixBracketEnd(d); else { var est = bracketSizeFor(d, d.bracketSize === 'all' ? 16 : +d.bracketSize); d.end = ymd(new Date(parseDay(d.start).getTime() + est.rounds * d.roundDays * DAY - DAY)); } }
+        var i = S.defs.findIndex(function (x) { return x.id === d.id; });
+        if (i >= 0) S.defs[i] = clone(d); else S.defs.push(clone(d));
+        msg.textContent = 'Saving…';
+        try { var where = await saveRec('def', S.defs.find(function (x) { return x.id === d.id; })); msg.textContent = where === 'local' ? 'Saved in this browser only.' : 'Saved for everyone in this database.'; }
+        catch (err) { msg.textContent = 'Couldn\'t save: ' + err.message; return; }
+        curId = d.id; tab = 'standings'; return refresh();
+      }
+      if (act === 'edup') { readEdit(); editDef = clone(editDef); editDef.id = uid('c'); editDef.name += ' (copy)'; editDef.entrants = []; return render(); }
+      if (act === 'edel') {
+        if (!confirm('Delete "' + editDef.name + '"? Its saved past results stay. This can\'t be undone.')) return;
+        var id = editDef.id; S.defs = S.defs.filter(function (x) { return x.id !== id; });
+        await removeRec('def', id).catch(function (err) { status(err.message, true); });
+        if (!S.defs.length) { var md = monthDef(); S.defs.push(md); saveRec('def', md).catch(function () { }); }
+        curId = S.defs[0].id; tab = 'standings'; return refresh();
+      }
+      if (act === 'even') {
+        var boxes = document.querySelectorAll('#s-rules input[type=checkbox]:checked'), k = boxes.length; if (!k) return;
+        Array.prototype.forEach.call(boxes, function (c, j) { document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]').value = Math.floor(100 / k) + (j < 100 % k ? 1 : 0); });
+        return updateTotal();
+      }
+      if (act === 'tadd') { readTeamInputs(); teamDraft.push({ id: uid('t'), name: 'Team ' + (teamDraft.length + 1), members: [] }); return render(); }
+      if (act === 'tdel') { readTeamInputs(); teamDraft = teamDraft.filter(function (x) { return x.id !== arg; }); return render(); }
+      if (act === 'tgroups') {
+        var picked = Array.prototype.filter.call(document.querySelectorAll('[data-grp]'), function (c) { return c.checked; }).map(function (c) { return c.dataset.grp; });
+        if (picked.length < 2) { $('s-msg').textContent = 'Tick at least 2 groups.'; return; }
+        var ppl = S.settings.scoreBy === 'vehicle' ? meta.devices.map(function (d2) { return { id: d2.id, groups: d2.groups || [] }; }) : meta.users.map(function (u) { return { id: u.id, groups: (u.driverGroups || []).concat(u.companyGroups || []) }; });
+        teamDraft = picked.map(function (g) { return { id: 't' + g, name: meta.gnames[g], members: [] }; });
+        ppl.forEach(function (p) { var hit = picked.find(function (g) { return p.groups.some(function (x) { return x.id === g; }); }); if (hit) teamDraft.find(function (x) { return x.id === 't' + hit; }).members.push(p.id); });
+        render(); $('s-msg').textContent = 'Teams made from groups. Check them, then save.'; return;
+      }
+      if (act === 'ssave') {
+        var smsg = $('s-msg'), rules = readRuleInputs(), total = updateTotal();
+        if (!rules.length) { smsg.textContent = 'Pick at least one rule.'; return; }
+        if (total !== 100) { smsg.textContent = 'Rule shares add up to ' + total + '%. Make them 100% (or click Split evenly).'; return; }
+        readTeamInputs();
+        var s = S.settings;
+        var byChanged = s.scoreBy !== $('s-by').value;
+        s.scoreBy = $('s-by').value; s.names = $('s-names').value; s.screenNames = $('s-snames').value;
+        s.penalty = Math.max(1, +$('s-pen').value || 20); s.minMilesWeek = Math.max(0, +$('s-min').value || 0);
+        s.rules = rules; s.teams = clone(teamDraft);
+        if (byChanged) { s.teams.forEach(function (tm) { tm.members = []; }); teamDraft = null; }
+        smsg.textContent = 'Saving…';
+        try { var w2 = await saveRec('settings', s); smsg.textContent = (w2 === 'local' ? 'Saved in this browser only.' : 'Saved for everyone in this database.') + (byChanged ? ' Teams were cleared because "score by" changed.' : ''); }
+        catch (err) { smsg.textContent = 'Couldn\'t save: ' + err.message; return; }
+        rawCache = {}; return refresh();
+      }
     }
-    if (t.closest('#s-save')) {
-      var msg = $('s-msg'), rules = readRuleInputs(), total = updateTotal();
-      if (!rules.length) { msg.textContent = 'Pick at least one rule.'; return; }
-      if (total !== 100) { msg.textContent = 'Rule shares add up to ' + total + '%. Make them 100% (or click Split evenly).'; return; }
-      if (!$('s-start').value || !$('s-end').value || $('s-end').value < $('s-start').value) { msg.textContent = 'Check the start and end dates.'; return; }
-      settings.challenge = { name: $('s-name').value.trim() || 'Driver Challenge', start: $('s-start').value, end: $('s-end').value };
-      settings.scoreBy = $('s-by').value; settings.names = $('s-names').value; settings.screenNames = $('s-snames').value;
-      settings.penalty = Math.max(1, +$('s-pen').value || 20); settings.minMiles = Math.max(0, +$('s-min').value || 0);
-      settings.rules = rules;
-      msg.textContent = 'Saving…';
-      try { await saveSettings(); msg.textContent = 'Saved for everyone in this database.'; }
-      catch (err) { msg.textContent = 'Saved in this browser only (' + err.message + ').'; }
-      $('fw-title').textContent = settings.challenge.name;
-      data = null; show('board'); refresh();
-    }
+    if (t.closest('#fw-screen')) return;
+    var row = t.closest('[data-id]'); if (row && !isDrive && R && !R.upcoming) return openDetail(row.dataset.id, !!row.dataset.ind);
   });
   root.addEventListener('change', function (e) {
     var c = e.target;
+    if (c.id === 'fw-pick') return choose(c.value);
     if (c.matches('#s-rules input[type=checkbox]')) {
       var w = document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]');
       w.disabled = !c.checked; if (c.checked && !+w.value) w.value = 10; if (!c.checked) w.value = 0;
     }
     if (c.closest('#s-rules')) updateTotal();
+    if (c.matches('[data-pk]')) { readEdit(); render(); }
+    if (c.id === 'e-round' || c.id === 'e-size') { readEdit(); }
   });
   root.addEventListener('input', function (e) { if (e.target.closest('#s-rules')) updateTotal(); });
   document.addEventListener('keydown', function (e) {
