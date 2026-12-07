@@ -19,6 +19,9 @@ Running log of notes from the owner, oldest first, with what happened to each.
    - Cause not confirmed. fleetwolf2's rules, events and trips read fine through the connector. The add-in only filled the Challenge list after scoring finished, so any error (or a slow load) left it blank.
    - Fixed 2026-12-07: the list and tabs fill in right away, and errors now show on screen in a red box with the message.
    - Added a **Drivers** tab (opens first): one card per driver with score, rank, trend, who they're up against now (league opponent and live score, bracket matchup, team, or the driver just ahead) and "What's costing points" (points lost per rule). Driver details and the Drive screen now show "What's causing the score" with points lost per rule.
+8. **Geotab Drive (phone): "The Add-in cannot be installed. Please contact your Administrator."** Page showed, but the Challenge list stayed blank.
+   - Cause (likely): Drive never started the add-in. Drive looks the add-in up by a name, and it doesn't seem to be the one MyGeotab uses (`fleetWolfDriverChallenge`).
+   - Fixed 2026-12-07 (build `2026-12-07b`): the add-in now answers to any name Drive asks for, start-up errors show in the red box, and after 10 seconds with no start it says so on screen. Build tag shows in the footer. Tested on demo data with a made-up name and a mobile api; not yet confirmed on the phone.
 
 ## Open items
 - [x] Public repo `fleetwolf-driver-challenge` created, pushed and Pages live 2026-12-07.

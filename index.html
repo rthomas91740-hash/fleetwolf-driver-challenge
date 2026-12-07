@@ -33,7 +33,7 @@
   <footer class="fw-sig">
     <div>
       <p class="fw-sig-name">Designed by Randy · Fleet Wolf</p>
-      <p class="fw-sig-sub">Geotab support and custom add-ins</p>
+      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07b</span></p>
     </div>
     <div class="fw-sig-links">
       <a href="mailto:randy@fleetwolf.com">randy@fleetwolf.com</a>
@@ -1676,17 +1676,48 @@ window.fwChalEnsureStyle();
   // ---------- MyGeotab / Geotab Drive add-in lifecycle ----------
   window.geotab = window.geotab || {};
   window.geotab.addin = window.geotab.addin || {};
-  window.geotab.addin.fleetWolfDriverChallenge = function () {
+  var BUILD = '2026-12-07b';
+  var gotInit = false;
+  function detectDrive(a, state) {
+    try {
+      if (/[?&]view=driver/.test(location.search)) return true;
+      if (a && a.mobile && typeof a.mobile.exists === 'function' && a.mobile.exists()) return true;
+      if (state && (state.device || state.driving !== undefined)) return true;
+      return /geotabdrive|drive\.geotab|[/#]drive/i.test(String(location.href) + ' ' + String(document.referrer || ''));
+    } catch (e) { return false; }
+  }
+  function factory() {
     return {
       initialize: function (a, state, done) {
-        window.fwChalEnsureStyle(); api = a; driveState = state;
-        isDrive = !!(a.mobile && typeof a.mobile.exists === 'function' && a.mobile.exists()) || /[?&]view=driver/.test(location.search);
-        done();
+        gotInit = true;
+        try { window.fwChalEnsureStyle(); api = a; driveState = state; isDrive = detectDrive(a, state); }
+        catch (e) { showError('Starting the add-in', e); }
+        if (typeof done === 'function') done();
       },
-      focus: function (a, state) { window.fwChalEnsureStyle(); api = a; driveState = state || driveState; start(); },
-      blur: function () { closeScreen(); }
+      focus: function (a, state) {
+        gotInit = true;
+        try { window.fwChalEnsureStyle(); api = a || api; driveState = state || driveState; if (!isDrive) isDrive = detectDrive(api, driveState); start(); }
+        catch (e) { showError('Opening the add-in', e); }
+      },
+      blur: function () { try { closeScreen(); } catch (e) { } }
     };
-  };
+  }
+  // MyGeotab looks for the name made from the add-in name; Geotab Drive may look for a different one
+  // (menu name or address). Register the usual candidates, and answer any other name Drive asks for.
+  ['fleetWolfDriverChallenge', 'myDriverScore', 'driverChallenge', 'fleetwolfDriverChallenge', 'fleetWolfMyDriverScore']
+    .forEach(function (n) { window.geotab.addin[n] = factory; });
+  try {
+    if (typeof Proxy === 'function') {
+      window.geotab.addin = new Proxy(window.geotab.addin, {
+        get: function (t, k) { return (k in t) || typeof k !== 'string' ? t[k] : factory; }
+      });
+    }
+  } catch (e) { }
+  // If MyGeotab/Drive never calls us, say so on screen instead of leaving a blank page.
+  setTimeout(function () {
+    if (gotInit || /[?&]demo=1/.test(location.search)) return;
+    status('Geotab did not start the add-in (build ' + BUILD + '). Close and reopen it; if this stays, send Fleet Wolf a screenshot.', true);
+  }, 10000);
 
   // Local preview only: ?demo=1 runs against made-up data, never inside MyGeotab.
   window.addEventListener('load', function () {
