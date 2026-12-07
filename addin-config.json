@@ -1,0 +1,23 @@
+{
+  "name": "Fleet Wolf Driver Challenge",
+  "supportEmail": "randy@fleetwolf.com",
+  "version": "1.0.0",
+  "items": [
+    {
+      "url": "https://rthomas91740-hash.github.io/fleetwolf-driver-challenge/index.html",
+      "path": "ActivityLink",
+      "category": "AddIns",
+      "menuName": {
+        "en": "Driver Challenge"
+      }
+    },
+    {
+      "url": "https://rthomas91740-hash.github.io/fleetwolf-driver-challenge/index.html",
+      "path": "DriveAppLink/",
+      "menuName": {
+        "en": "My Driver Score"
+      }
+    }
+  ],
+  "isSigned": false
+}

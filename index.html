@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fleet Wolf Driver Challenge</title>
+</head>
+<body>
+<div id="fwChal">
+  <div class="fw-head">
+    <div>
+      <h1 id="fw-title">Driver Challenge</h1>
+      <p class="sub" id="fw-sub">Safe-driving scores, standings and medals from your own MyGeotab rules.</p>
+    </div>
+    <div class="fw-bar" id="fw-mgr-bar">
+      <button type="button" id="fw-refresh">Refresh</button>
+      <button type="button" id="fw-big" class="primary">Big screen</button>
+    </div>
+  </div>
+
+  <div class="fw-tabs" id="fw-tabs">
+    <button type="button" data-tab="board" class="on">Leaderboard</button>
+    <button type="button" data-tab="attn">Needs attention</button>
+    <button type="button" data-tab="settings">Challenge settings</button>
+  </div>
+  <p class="fw-status" id="fw-status" role="status"></p>
+
+  <section id="v-board"></section>
+  <section id="v-attn" hidden></section>
+  <section id="v-settings" hidden></section>
+  <section id="v-driver" hidden></section>
+  <div id="fw-detail" class="fw-drawer" hidden></div>
+  <div id="fw-screen" class="fw-screen" hidden></div>
+
+  <footer class="fw-sig">
+    <div>
+      <p class="fw-sig-name">Designed by Randy · Fleet Wolf</p>
+      <p class="fw-sig-sub">Geotab support and custom add-ins</p>
+    </div>
+    <div class="fw-sig-links">
+      <a href="mailto:randy@fleetwolf.com">randy@fleetwolf.com</a>
+      <a href="tel:+16263849013">626-384-9013</a>
+      <a href="https://www.fleetwolf.com" target="_blank" rel="noopener">www.fleetwolf.com</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+// MyGeotab drops <style> tags from add-in pages, so the styles are added from script,
+// inside the add-in's own root, and re-added every time the add-in opens.
+window.fwChalEnsureStyle = function () {
+  var root = document.getElementById('fwChal');
+  var host = root || document.head || document.documentElement;
+  var style = document.getElementById('fwChalStyle');
+  if (style && style.isConnected && (!root || root.contains(style))) return;
+  if (style) style.remove();
+  style = document.createElement('style');
+  style.id = 'fwChalStyle';
+  style.textContent = [
+    '#fwChal{--night:#06131f;--paper:#0b1f30;--soft:#102a40;--navy:#083D5E;--blue:#00A8E8;--silver:#909295;--ink:#eef8fc;--muted:#a9c2cf;--line:#24465d;',
+    '--gold:#f2c14e;--silv:#cfd5dc;--bronze:#d08a4f;--bad:#ff9d94;--bad-bg:#4d1a16;--warn:#ffcb73;--warn-bg:#47330c;--good:#6df0b2;--good-bg:#0f3a2a;',
+    'max-width:1400px;margin:0 auto;padding:22px;background:var(--night);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-sizing:border-box;color-scheme:dark;min-height:100vh;position:relative}',
+    '#fwChal *{box-sizing:border-box}',
+    '#fwChal [hidden]{display:none!important}',
+    '#fwChal h1,#fwChal h2,#fwChal h3,#fwChal p{margin:0}',
+    '#fwChal h1{font-size:22px;font-weight:650}',
+    '#fwChal h2{font-size:15px;font-weight:650;margin-bottom:10px}',
+    '#fwChal .sub{color:var(--muted);font-size:13px}',
+    '#fwChal button,#fwChal select,#fwChal input{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:5px 10px}',
+    '#fwChal button{cursor:pointer}',
+    '#fwChal button:hover{border-color:var(--blue)}',
+    '#fwChal button.primary{background:var(--blue);color:#032033;border-color:var(--blue);font-weight:650}',
+    '#fwChal input[type=date]{color-scheme:dark}',
+    '#fwChal input[type=number]{width:80px}',
+    '#fwChal label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}',
+    '.fw-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}',
+    '.fw-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}',
+    '.fw-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}',
+    '.fw-tabs button.on{border-color:var(--blue);color:var(--blue)}',
+    '.fw-status{color:var(--muted);font-size:13px;min-height:20px;margin-bottom:10px}',
+    '.fw-status.err{color:var(--bad)}',
+    '.fw-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}',
+    '.fw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px}',
+    '.fw-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}',
+    '.fw-kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}',
+    '.fw-kpi b{display:block;font-size:26px;font-weight:650;line-height:1.2}',
+    '.fw-kpi span{color:var(--muted);font-size:12px}',
+    '.fw-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(120deg,var(--navy),#0a2b44 60%,#06243a);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:14px}',
+    '.fw-banner b{font-size:18px}',
+    '.fw-banner .days{font-size:13px;color:var(--muted)}',
+    '.fw-prog{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:6px;min-width:220px}',
+    '.fw-prog i{display:block;height:100%;background:var(--blue)}',
+    /* podium */
+    '.fw-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:12px;margin-bottom:14px}',
+    '.fw-step{background:var(--paper);border:1px solid var(--line);border-radius:14px 14px 6px 6px;padding:16px 12px;text-align:center;cursor:pointer}',
+    '.fw-step.p1{padding-top:26px;border-color:rgba(242,193,78,.55);box-shadow:0 0 30px rgba(242,193,78,.12)}',
+    '.fw-step .nm{font-weight:650;font-size:15px;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.fw-step .sc{font-size:28px;font-weight:700;line-height:1.1}',
+    '.fw-step .mi{font-size:12px;color:var(--muted)}',
+    '.fw-medal{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;font-weight:800;font-size:18px;color:#1d1405;position:relative}',
+    '.fw-medal.g{background:radial-gradient(circle at 35% 30%,#fff3c4,var(--gold) 55%,#a87a17)}',
+    '.fw-medal.s{background:radial-gradient(circle at 35% 30%,#fff,var(--silv) 55%,#7d858e)}',
+    '.fw-medal.b{background:radial-gradient(circle at 35% 30%,#ffe0c4,var(--bronze) 55%,#7b4620)}',
+    '.fw-medal.sm{width:24px;height:24px;font-size:11px}',
+    '.fw-step.p1 .fw-medal{width:58px;height:58px;font-size:22px}',
+    /* tables */
+    'table.fw{width:100%;border-collapse:collapse;font-size:13px}',
+    'table.fw th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}',
+    'table.fw td{padding:7px 8px;border-bottom:1px solid rgba(36,70,93,.55);vertical-align:middle}',
+    'table.fw td.n,table.fw th.n{text-align:right;font-variant-numeric:tabular-nums}',
+    'table.fw tr.click{cursor:pointer}',
+    'table.fw tr.click:hover td{background:rgba(0,168,232,.06)}',
+    'table.fw tr.me td{background:rgba(0,168,232,.13)}',
+    '.fw-scroll{max-height:560px;overflow:auto}',
+    '.fw-meter{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:70px}',
+    '.fw-meter i{display:block;height:100%;border-radius:4px}',
+    '.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;margin:1px 2px 1px 0}',
+    '.pill.bad{background:var(--bad-bg);color:var(--bad)}',
+    '.pill.warn{background:var(--warn-bg);color:var(--warn)}',
+    '.pill.good{background:var(--good-bg);color:var(--good)}',
+    '.pill.info{background:rgba(0,168,232,.16);color:var(--blue)}',
+    '.pill.mute{background:var(--soft);color:var(--muted)}',
+    '.up{color:var(--good)}.down{color:var(--bad)}',
+    '.fw-note{font-size:12px;color:var(--muted);margin-top:8px}',
+    '.fw-empty{color:var(--muted);padding:14px 0}',
+    /* score ring */
+    '.fw-ring{--v:0;--c:var(--blue);width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--v)*1%),rgba(255,255,255,.07) 0);display:grid;place-items:center;flex:none}',
+    '.fw-ring>div{width:118px;height:118px;border-radius:50%;background:var(--paper);display:grid;place-items:center;text-align:center}',
+    '.fw-ring b{font-size:38px;line-height:1;display:block}',
+    '.fw-ring span{font-size:11px;color:var(--muted)}',
+    '.fw-hero{display:flex;gap:22px;align-items:center;flex-wrap:wrap}',
+    '.fw-focus{border-left:4px solid var(--warn);background:var(--soft);border-radius:8px;padding:10px 12px;margin-top:10px}',
+    '.fw-focus b{color:var(--warn)}',
+    '.fw-rule-row{display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 70px;gap:10px;align-items:center;padding:5px 0;font-size:13px}',
+    /* settings */
+    '.fw-rules{display:grid;gap:6px}',
+    '.fw-rules .r{display:grid;grid-template-columns:22px 1fr 90px;gap:10px;align-items:center;background:var(--soft);border-radius:8px;padding:6px 10px}',
+    '.fw-rules .r input[type=checkbox]{min-height:0;width:16px;height:16px}',
+    '.fw-total{font-weight:650}.fw-total.bad{color:var(--bad)}.fw-total.ok{color:var(--good)}',
+    /* drawer */
+    '.fw-drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--paper);border-left:1px solid var(--line);box-shadow:-20px 0 40px rgba(0,0,0,.45);padding:20px;overflow:auto;z-index:20}',
+    '.fw-x{float:right}',
+    /* big screen */
+    '.fw-screen{position:fixed;inset:0;z-index:30;background:radial-gradient(1200px 700px at 50% -10%,#0d3554,var(--night) 60%);padding:3vh 4vw;overflow:auto;color:var(--ink)}',
+    '.fw-screen h1{font-size:clamp(28px,3.4vw,56px)!important;text-align:center}',
+    '.fw-screen .sub{text-align:center;font-size:clamp(14px,1.4vw,22px)!important}',
+    '.fw-screen .fw-podium{max-width:1100px;margin:3vh auto}',
+    '.fw-screen .fw-step .sc{font-size:clamp(28px,3vw,52px)}',
+    '.fw-screen .fw-step .nm{font-size:clamp(16px,1.6vw,26px)}',
+    '.fw-screen table.fw{font-size:clamp(14px,1.4vw,22px);max-width:1100px;margin:0 auto}',
+    '.fw-screen table.fw th{font-size:clamp(12px,1vw,16px)}',
+    '.fw-screen .fw-x{position:absolute;top:16px;right:16px}',
+    /* footer */
+    '.fw-sig{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px 24px;flex-wrap:wrap}',
+    '.fw-sig-name{font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;font-stretch:condensed}',
+    '#fwChal .fw-sig-sub{color:var(--muted);font-size:12px;margin-top:2px}',
+    '.fw-sig-links{display:flex;gap:8px 20px;flex-wrap:wrap}',
+    '.fw-sig-links a{color:var(--blue);font-weight:600;font-size:13px;text-decoration:none}',
+    '.fw-sig-links a:hover{text-decoration:underline}',
+    '@media (max-width:640px){#fwChal{padding:14px}.fw-podium{grid-template-columns:1fr}.fw-step.p1{order:-1}.fw-hero{justify-content:center}}'
+  ].join('\n');
+  host.insertBefore(style, host.firstChild);
+};
+window.fwChalEnsureStyle();
+
+(function () {
+  'use strict';
+  var DAY = 86400000, KM_TO_MI = 0.621371;
+  // Fixed id for this add-in's saved settings (AddInData). Not a secret.
+  var ADDIN_ID = 'atVux1KFyQAqLJ7lZr-WI-A';
+  // Stock MyGeotab rules suggested on first run, with starting weights (total 100).
+  var SUGGESTED = [
+    { id: 'RulePostedSpeedingId', w: 30, alt: /speed/i },
+    { id: 'RuleHarshBrakingId', w: 20, alt: /harsh brak/i },
+    { id: 'RuleJackrabbitStartsId', w: 15, alt: /(harsh accel|jackrabbit)/i },
+    { id: 'RuleHarshCorneringId', w: 10, alt: /corner/i },
+    { id: 'RuleSeatbeltId', w: 15, alt: /seat ?belt/i },
+    { id: 'RuleIdlingId', w: 10, alt: /idl/i }
+  ];
+  var TIPS = [
+    [/speed/i, 'Ease off a few mph and watch posted limits, especially leaving the highway.'],
+    [/brak/i, 'Leave more following distance so stops can start earlier and softer.'],
+    [/(accel|jackrabbit)/i, 'Roll onto the throttle from a stop; smooth starts save fuel too.'],
+    [/corner/i, 'Brake before the turn, not in it, and take corners slower.'],
+    [/seat ?belt/i, 'Buckle up before the truck moves, every trip.'],
+    [/idl/i, 'Shut the engine off when parked or waiting more than a few minutes.']
+  ];
+
+  var api = null, isDrive = false, driveState = null, view = 'board';
+  var settings = null, settingsRecId = null, data = null, loading = false, screenTimer = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- helpers ----------
+  function status(text, err) { var s = $('fw-status'); s.textContent = text || ''; s.className = 'fw-status' + (err ? ' err' : ''); }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n, d) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: d == null ? 0 : d }); }
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function parseDay(v, end) { var p = String(v).split('-'); return new Date(+p[0], +p[1] - 1, +p[2] + (end ? 1 : 0)); }
+  function when(iso) { return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function niceDay(d) { return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function scoreColor(s) { return s == null ? 'var(--silver)' : s >= 90 ? 'var(--good)' : s >= 75 ? 'var(--blue)' : s >= 60 ? 'var(--warn)' : 'var(--bad)'; }
+  function tipFor(name) { for (var i = 0; i < TIPS.length; i++) if (TIPS[i][0].test(name)) return TIPS[i][1]; return 'Review these events with the driver and agree on one change.'; }
+  function medal(rank, small) {
+    if (!rank || rank > 3) return '';
+    return '<span class="fw-medal ' + ['g', 's', 'b'][rank - 1] + (small ? ' sm' : '') + '" title="' + ['Gold', 'Silver', 'Bronze'][rank - 1] + '">' + rank + '</span>';
+  }
+
+  function call(method, params) {
+    return new Promise(function (resolve, reject) {
+      api.call(method, params, resolve, function (e) { reject(new Error((e && e.message) || String(e))); });
+    });
+  }
+  function getSession() { return new Promise(function (res) { if (api.getSession) api.getSession(function (s) { res(s || {}); }); else res({}); }); }
+
+  // Pull a type window by window; split any window that hits the limit.
+  function fetchRange(typeName, extraSearch, from, to, onProgress) {
+    var LIMIT = 5000, out = [], windows = [], STEP = 7 * DAY;
+    for (var t = from.getTime(); t < to.getTime(); t += STEP) windows.push([t, Math.min(t + STEP, to.getTime())]);
+    function one(w) {
+      var search = Object.assign({ fromDate: new Date(w[0]).toISOString(), toDate: new Date(w[1]).toISOString() }, extraSearch || {});
+      return call('Get', { typeName: typeName, resultsLimit: LIMIT, search: search }).then(function (rows) {
+        if (rows.length >= LIMIT && w[1] - w[0] > 3600000) {
+          var mid = Math.floor((w[0] + w[1]) / 2);
+          return one([w[0], mid]).then(function () { return one([mid, w[1]]); });
+        }
+        out.push.apply(out, rows);
+      });
+    }
+    var done = 0;
+    return windows.reduce(function (p, w) {
+      return p.then(function () { return one(w); }).then(function () { done++; if (onProgress) onProgress(done, windows.length); });
+    }, Promise.resolve()).then(function () {
+      var seen = {}; return out.filter(function (r) { if (!r.id) return true; if (seen[r.id]) return false; seen[r.id] = 1; return true; });
+    });
+  }
+
+  // ---------- settings (saved in the database with AddInData; falls back to this browser) ----------
+  function defaultSettings() {
+    var now = new Date();
+    return {
+      version: 1,
+      challenge: { name: now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + ' Challenge', start: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), end: ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)) },
+      rules: [], // [{id, name, weight}]
+      penalty: 20,   // points lost per event per 100 miles
+      minMiles: 50,  // miles needed to be ranked
+      scoreBy: 'driver', // driver | vehicle
+      names: 'full', // full | initials | anon  (leaderboard in MyGeotab and Drive)
+      screenNames: 'initials' // names on the big screen
+    };
+  }
+  var localKey = function () { return 'fwChalSettings:' + (window.__fwDb || 'db'); };
+  async function loadSettings() {
+    var s = null;
+    try {
+      var recs = await call('Get', { typeName: 'AddInData', search: { addInId: ADDIN_ID } });
+      var rec = (recs || []).find(function (r) { return r.details && r.details.fwChallenge; });
+      if (rec) { settingsRecId = rec.id; s = rec.details.fwChallenge; }
+    } catch (e) { /* no AddInData access: use this browser */ }
+    if (!s) { try { s = JSON.parse(localStorage.getItem(localKey()) || 'null'); } catch (e) { } }
+    settings = Object.assign(defaultSettings(), s || {});
+  }
+  async function saveSettings() {
+    var details = { fwChallenge: settings };
+    try { localStorage.setItem(localKey(), JSON.stringify(settings)); } catch (e) { }
+    if (settingsRecId) {
+      await call('Set', { typeName: 'AddInData', entity: { id: settingsRecId, addInId: ADDIN_ID, groups: [{ id: 'GroupCompanyId' }], details: details } });
+    } else {
+      settingsRecId = await call('Add', { typeName: 'AddInData', entity: { addInId: ADDIN_ID, groups: [{ id: 'GroupCompanyId' }], details: details } });
+    }
+  }
+
+  // ---------- data ----------
+  function userName(u) { var n = [u.firstName, u.lastName].filter(Boolean).join(' '); return n || u.name || u.id; }
+
+  async function loadData() {
+    var start = parseDay(settings.challenge.start), end = parseDay(settings.challenge.end, true);
+    var now = new Date(); var stop = end > now ? now : end;
+    if (stop <= start) throw new Error('The challenge has not started yet (starts ' + niceDay(start) + ').');
+    var len = stop - start, prevStart = new Date(start.getTime() - len);
+
+    status('Loading rules, drivers and vehicles…');
+    var got = await Promise.all([
+      call('Get', { typeName: 'Rule' }).catch(function () { return []; }),
+      call('Get', { typeName: 'User', search: { isDriver: true } }).catch(function () { return []; }),
+      call('Get', { typeName: 'Device' }).catch(function () { return []; })
+    ]);
+    var rules = got[0], users = got[1], devices = got[2];
+    var ruleMap = {}; rules.forEach(function (r) { ruleMap[r.id] = r; });
+    var names = {}; users.forEach(function (u) { names[u.id] = userName(u); });
+    var vnames = {}; devices.forEach(function (d) { vnames[d.id] = d.name || d.id; });
+
+    // First run: suggest the stock safety rules this database has.
+    if (!settings.rules.length) {
+      settings.rules = SUGGESTED.map(function (sg) {
+        var r = ruleMap[sg.id] || rules.find(function (x) { return sg.alt.test(x.name || ''); });
+        return r ? { id: r.id, name: r.name || sg.id, weight: sg.w } : null;
+      }).filter(Boolean);
+      rebalance(settings.rules);
+    }
+    var picked = settings.rules.filter(function (r) { return r.weight > 0; });
+    if (!picked.length) throw new Error('No rules picked yet. Open Challenge settings and pick at least one rule.');
+
+    var events = [];
+    for (var i = 0; i < picked.length; i++) {
+      var r = picked[i];
+      status('Loading ' + (ruleMap[r.id] ? ruleMap[r.id].name : r.name) + ' events (' + (i + 1) + ' of ' + picked.length + ')…');
+      var ev = await fetchRange('ExceptionEvent', { ruleSearch: { id: r.id } }, prevStart, stop);
+      ev.forEach(function (e) { e.__rule = r.id; });
+      events = events.concat(ev);
+    }
+    status('Loading trips for miles driven…');
+    var trips = await fetchRange('Trip', null, prevStart, stop, function (d, n) { status('Loading trips for miles driven… ' + Math.round(d / n * 100) + '%'); });
+
+    return { start: start, end: end, stop: stop, prevStart: prevStart, rules: picked.map(function (r) { return { id: r.id, name: (ruleMap[r.id] && ruleMap[r.id].name) || r.name, weight: r.weight }; }), names: names, vnames: vnames, events: events, trips: trips, rawRules: rules };
+  }
+
+  function keyOf(rec) {
+    if (settings.scoreBy === 'vehicle') return rec.device && rec.device.id;
+    var d = rec.driver; var id = d && (typeof d === 'string' ? d : d.id);
+    return id && id !== 'UnknownDriverId' ? id : null;
+  }
+
+  function score(raw, from, to) {
+    var people = {};
+    function p(k) { return people[k] || (people[k] = { id: k, miles: 0, counts: {}, events: [] }); }
+    raw.trips.forEach(function (t) {
+      var at = new Date(t.start || t.stop); if (at < from || at >= to) return;
+      var k = keyOf(t); if (!k) return; p(k).miles += (t.distance || 0) * KM_TO_MI;
+    });
+    raw.events.forEach(function (e) {
+      var at = new Date(e.activeFrom); if (at < from || at >= to) return;
+      var k = keyOf(e); if (!k) return; var x = p(k);
+      x.counts[e.__rule] = (x.counts[e.__rule] || 0) + 1; x.events.push(e);
+    });
+    var list = Object.keys(people).map(function (k) {
+      var x = people[k], lost = 0;
+      x.name = settings.scoreBy === 'vehicle' ? (raw.vnames[k] || k) : (raw.names[k] || k);
+      x.byRule = raw.rules.map(function (r) {
+        var n = x.counts[r.id] || 0, rate = x.miles > 0 ? n / (x.miles / 100) : 0;
+        var rs = Math.max(0, 100 - rate * settings.penalty), l = r.weight * (100 - rs) / 100;
+        lost += l; return { id: r.id, name: r.name, weight: r.weight, count: n, rate: rate, score: rs, lost: l };
+      });
+      x.qualified = x.miles >= settings.minMiles;
+      x.score = x.qualified ? Math.round((100 - lost) * 10) / 10 : null;
+      x.focus = x.byRule.slice().sort(function (a, b) { return b.lost - a.lost; })[0];
+      if (x.focus && x.focus.lost <= 0) x.focus = null;
+      x.events.sort(function (a, b) { return new Date(b.activeFrom) - new Date(a.activeFrom); });
+      return x;
+    });
+    list.sort(function (a, b) { return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || b.miles - a.miles; });
+    var rank = 0; list.forEach(function (x) { x.rank = x.qualified ? ++rank : null; });
+    return list;
+  }
+
+  function build(raw) {
+    var cur = score(raw, raw.start, raw.stop), prev = score(raw, raw.prevStart, raw.start);
+    var prevBy = {}; prev.forEach(function (x) { prevBy[x.id] = x; });
+    var weekAgo = new Date(raw.stop.getTime() - 7 * DAY);
+    var wk = score(raw, weekAgo, raw.stop), wkBy = {}; wk.forEach(function (x) { wkBy[x.id] = x; });
+    var wkMiles = wk.reduce(function (s, x) { return s + x.miles; }, 0), wkEv = wk.reduce(function (s, x) { return s + x.events.length; }, 0);
+    var fleetRate7 = wkMiles ? wkEv / (wkMiles / 100) : 0;
+    cur.forEach(function (x) {
+      var p = prevBy[x.id]; x.prev = p && p.qualified ? p.score : null;
+      x.delta = x.score != null && x.prev != null ? Math.round((x.score - x.prev) * 10) / 10 : null;
+      var w = wkBy[x.id];
+      x.last7 = w ? w.events.length : 0;
+      x.rate7 = w && w.miles > 0 ? w.events.length / (w.miles / 100) : 0;
+      // A rough week: at least 3 events and twice the fleet's rate over the same 7 days.
+      x.rough7 = x.last7 >= 3 && fleetRate7 > 0 && x.rate7 >= 2 * fleetRate7;
+      x.badges = [];
+      if (x.qualified && x.events.length === 0) x.badges.push(['good', 'Clean sheet']);
+    });
+    var q = cur.filter(function (x) { return x.qualified; });
+    var best = q.filter(function (x) { return x.delta != null && x.delta >= 3; }).sort(function (a, b) { return b.delta - a.delta; })[0];
+    if (best) best.badges.push(['info', 'Most improved']);
+    // Anonymous labels follow a stable order so "Driver 7" stays Driver 7 all challenge.
+    var ids = cur.map(function (x) { return x.id; }).sort();
+    cur.forEach(function (x) { x.anon = (settings.scoreBy === 'vehicle' ? 'Vehicle ' : 'Driver ') + (ids.indexOf(x.id) + 1); });
+    var totalMiles = cur.reduce(function (s, x) { return s + x.miles; }, 0);
+    var totalEv = cur.reduce(function (s, x) { return s + x.events.length; }, 0);
+    var avg = q.length ? q.reduce(function (s, x) { return s + x.score; }, 0) / q.length : null;
+    return { raw: raw, list: cur, qualified: q, totalMiles: totalMiles, totalEvents: totalEv, avg: avg };
+  }
+
+  function label(x, mode, meId) {
+    if (meId && x.id === meId) return 'You';
+    if (mode === 'anon') return x.anon;
+    if (mode === 'initials') { var p = String(x.name).trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; }
+    return x.name;
+  }
+
+  // ---------- rendering: manager ----------
+  function banner() {
+    var r = data.raw, total = r.end - r.start, gone = Math.min(total, Date.now() - r.start);
+    var left = Math.max(0, Math.ceil((r.end - Date.now()) / DAY));
+    return '<div class="fw-banner"><div><b>' + esc(settings.challenge.name) + '</b><div class="days">' + niceDay(r.start) + ' – ' + niceDay(new Date(r.end - DAY)) +
+      ' · ' + (left ? left + ' day' + (left === 1 ? '' : 's') + ' left' : 'Finished') + '</div><div class="fw-prog"><i style="width:' + Math.round(gone / total * 100) + '%"></i></div></div>' +
+      '<div class="days">Scored on: ' + data.raw.rules.map(function (x) { return esc(x.name) + ' ' + x.weight + '%'; }).join(' · ') + '</div></div>';
+  }
+
+  function podium(mode, meId, click) {
+    var top = data.qualified.slice(0, 3);
+    if (!top.length) return '';
+    var order = [top[1], top[0], top[2]];
+    return '<div class="fw-podium">' + order.map(function (x, i) {
+      if (!x) return '<div></div>';
+      return '<div class="fw-step p' + x.rank + '"' + (click ? ' data-id="' + esc(x.id) + '"' : '') + '>' + medal(x.rank) +
+        '<div class="nm">' + esc(label(x, mode, meId)) + '</div><div class="sc" style="color:' + scoreColor(x.score) + '">' + fmt(x.score, 1) + '</div>' +
+        '<div class="mi">' + fmt(x.miles) + ' mi · ' + x.events.length + ' event' + (x.events.length === 1 ? '' : 's') + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  function boardTable(rows, mode, meId, opts) {
+    opts = opts || {};
+    if (!rows.length) return '<p class="fw-empty">No driving in this challenge yet.</p>';
+    return '<div class="fw-scroll"><table class="fw"><thead><tr><th class="n">#</th><th>' + (settings.scoreBy === 'vehicle' ? 'Vehicle' : 'Driver') + '</th><th class="n">Score</th><th></th>' +
+      (opts.compact ? '' : '<th class="n">Change</th><th class="n">Miles</th><th class="n">Events</th><th>Badges</th>') + '</tr></thead><tbody>' +
+      rows.map(function (x) {
+        var d = x.delta == null ? '<span class="pill mute">new</span>' : x.delta > 0 ? '<span class="up">▲ ' + fmt(x.delta, 1) + '</span>' : x.delta < 0 ? '<span class="down">▼ ' + fmt(-x.delta, 1) + '</span>' : '—';
+        return '<tr class="' + (opts.click ? 'click' : '') + (meId && x.id === meId ? ' me' : '') + '" data-id="' + esc(x.id) + '"><td class="n">' + (x.rank ? medal(x.rank, true) || x.rank : '–') + '</td>' +
+          '<td>' + esc(label(x, mode, meId)) + '</td><td class="n" style="color:' + scoreColor(x.score) + ';font-weight:650">' + (x.score == null ? '—' : fmt(x.score, 1)) + '</td>' +
+          '<td style="width:22%"><div class="fw-meter"><i style="width:' + (x.score || 0) + '%;background:' + scoreColor(x.score) + '"></i></div></td>' +
+          (opts.compact ? '' : '<td class="n">' + d + '</td><td class="n">' + fmt(x.miles) + '</td><td class="n">' + x.events.length + '</td><td>' +
+            (x.qualified ? '' : '<span class="pill mute">under ' + settings.minMiles + ' mi</span>') + x.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join('') + '</td>') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function renderBoard() {
+    var unranked = data.list.filter(function (x) { return !x.qualified; }).length;
+    $('v-board').innerHTML = banner() +
+      '<div class="fw-kpis">' +
+      '<div class="fw-kpi"><b style="color:' + scoreColor(data.avg) + '">' + (data.avg == null ? '—' : fmt(data.avg, 1)) + '</b><span>Fleet average score</span></div>' +
+      '<div class="fw-kpi"><b>' + data.qualified.length + '</b><span>Ranked ' + (settings.scoreBy === 'vehicle' ? 'vehicles' : 'drivers') + (unranked ? ' (' + unranked + ' under ' + settings.minMiles + ' mi)' : '') + '</span></div>' +
+      '<div class="fw-kpi"><b>' + fmt(data.totalMiles) + '</b><span>Miles driven</span></div>' +
+      '<div class="fw-kpi"><b>' + fmt(data.totalEvents) + '</b><span>Scored events</span></div>' +
+      '<div class="fw-kpi"><b>' + fmt(data.totalMiles ? data.totalEvents / (data.totalMiles / 100) : 0, 2) + '</b><span>Events per 100 mi</span></div></div>' +
+      podium(settings.names, null, true) +
+      '<div class="fw-card"><h2>Standings</h2>' + boardTable(data.list, settings.names, null, { click: true }) +
+      '<p class="fw-note">Score starts at 100. Each rule loses points by how often it happens per 100 miles, weighted by the rule\'s share. "Change" compares with the same number of days before the challenge. Click a row for details.</p></div>';
+  }
+
+  function renderAttn() {
+    var flagged = data.qualified.map(function (x) {
+      var why = [], pts = 0;
+      if (x.score < 70) { why.push(['bad', 'Score under 70']); pts += 3; }
+      if (x.delta != null && x.delta <= -5) { why.push(['bad', 'Down ' + fmt(-x.delta, 1) + ' pts']); pts += 2; }
+      if (x.rough7) { why.push(['warn', 'Rough last 7 days (' + x.last7 + ' events, ' + fmt(x.rate7, 1) + '/100 mi)']); pts += 1; }
+      if (x.rank && x.rank > Math.ceil(data.qualified.length * 0.8) && data.qualified.length >= 5) { why.push(['warn', 'Bottom 20%']); pts += 1; }
+      return { x: x, why: why, pts: pts };
+    }).filter(function (f) { return f.pts > 0; }).sort(function (a, b) { return b.pts - a.pts || a.x.score - b.x.score; });
+
+    $('v-attn').innerHTML = banner() + '<div class="fw-card"><h2>Needs attention now: who to coach first</h2>' +
+      (flagged.length ? '<div class="fw-scroll"><table class="fw"><thead><tr><th>' + (settings.scoreBy === 'vehicle' ? 'Vehicle' : 'Driver') + '</th><th class="n">Score</th><th>Why</th><th>Coach on</th><th>Talking point</th></tr></thead><tbody>' +
+        flagged.map(function (f) {
+          var x = f.x;
+          return '<tr class="click" data-id="' + esc(x.id) + '"><td>' + esc(x.name) + '</td><td class="n" style="color:' + scoreColor(x.score) + ';font-weight:650">' + fmt(x.score, 1) + '</td>' +
+            '<td>' + f.why.map(function (w) { return '<span class="pill ' + w[0] + '">' + esc(w[1]) + '</span>'; }).join('') + '</td>' +
+            '<td>' + (x.focus ? esc(x.focus.name) + ' <span class="pill mute">' + x.focus.count + '</span>' : '—') + '</td>' +
+            '<td style="color:var(--muted);font-size:12px">' + (x.focus ? esc(tipFor(x.focus.name)) : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="fw-empty">Nobody needs coaching right now. Nice work.</p>') +
+      '<p class="fw-note">Flags: score under 70, down 5+ points from before the challenge, a rough last 7 days (3+ events at twice the fleet\'s rate), or in the bottom 20%. This view always shows real names and is only in MyGeotab.</p></div>';
+  }
+
+  function detailHtml(x) {
+    var vn = data.raw.vnames, rn = {}; data.raw.rules.forEach(function (r) { rn[r.id] = r.name; });
+    return '<button type="button" class="fw-x" data-close="1">Close</button><h2 style="font-size:18px">' + esc(x.name) + '</h2>' +
+      '<div class="fw-hero" style="margin:12px 0">' + ring(x.score) + '<div>' +
+      '<div style="font-size:15px">' + (x.rank ? medal(x.rank, true) + ' Rank <b>' + x.rank + '</b> of ' + data.qualified.length : 'Not ranked yet (needs ' + settings.minMiles + ' mi)') + '</div>' +
+      '<div class="sub" style="margin-top:4px">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events' + (x.delta != null ? ' · ' + (x.delta >= 0 ? '<span class="up">▲ ' : '<span class="down">▼ ') + fmt(Math.abs(x.delta), 1) + '</span> vs before' : '') + '</div>' +
+      '<div style="margin-top:6px">' + x.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join('') + '</div></div></div>' +
+      focusHtml(x) + ruleBars(x) +
+      '<h2 style="margin-top:16px">Latest events</h2>' + eventsTable(x.events.slice(0, 25), vn, rn);
+  }
+  function ring(s) {
+    return '<div class="fw-ring" style="--v:' + (s || 0) + ';--c:' + scoreColor(s) + '"><div><div><b>' + (s == null ? '—' : fmt(s, 0)) + '</b><span>score</span></div></div></div>';
+  }
+  function focusHtml(x) {
+    return x.focus ? '<div class="fw-focus"><b>Focus: ' + esc(x.focus.name) + '</b><div style="font-size:13px;margin-top:2px">' + esc(tipFor(x.focus.name)) + ' Fixing this one is worth up to ' + fmt(x.focus.lost, 1) + ' points.</div></div>' :
+      '<div class="fw-focus" style="border-color:var(--good)"><b style="color:var(--good)">Clean driving so far.</b><div style="font-size:13px">Keep it up.</div></div>';
+  }
+  function ruleBars(x) {
+    return '<h2 style="margin-top:16px">Score by rule</h2>' + x.byRule.map(function (r) {
+      return '<div class="fw-rule-row"><div>' + esc(r.name) + ' <span class="pill mute">' + r.weight + '%</span></div><div class="fw-meter"><i style="width:' + r.score + '%;background:' + scoreColor(r.score) + '"></i></div><div class="n" style="text-align:right">' + r.count + ' ev</div></div>';
+    }).join('');
+  }
+  function eventsTable(list, vn, rn) {
+    if (!list.length) return '<p class="fw-empty">No events.</p>';
+    return '<table class="fw"><thead><tr><th>When</th><th>Rule</th><th>Vehicle</th></tr></thead><tbody>' + list.map(function (e) {
+      return '<tr><td>' + when(e.activeFrom) + '</td><td>' + esc(rn[e.__rule] || '') + '</td><td>' + esc(e.device ? vn[e.device.id] || e.device.id : '') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+  function openDetail(id) {
+    var x = data && data.list.find(function (p) { return p.id === id; }); if (!x) return;
+    var d = $('fw-detail'); d.innerHTML = detailHtml(x); d.hidden = false;
+  }
+
+  // ---------- settings view ----------
+  function rebalance(list) {
+    var on = list.filter(function (r) { return r.weight > 0; }); if (!on.length) return;
+    var sum = on.reduce(function (s, r) { return s + r.weight; }, 0); if (sum === 100) return;
+    var acc = 0; on.forEach(function (r, i) { r.weight = i === on.length - 1 ? 100 - acc : Math.max(1, Math.round(r.weight / sum * 100)); acc += r.weight; });
+  }
+  async function renderSettings() {
+    var s = settings;
+    var rules = (data && data.raw.rawRules) || await call('Get', { typeName: 'Rule' }).catch(function () { return []; });
+    var chosen = {}; s.rules.forEach(function (r) { chosen[r.id] = r.weight; });
+    rules = rules.filter(function (r) { return r.name; }).sort(function (a, b) {
+      return (chosen[b.id] > 0) - (chosen[a.id] > 0) || String(a.name).localeCompare(b.name);
+    });
+    $('v-settings').innerHTML =
+      '<div class="fw-grid"><div class="fw-card"><h2>Challenge</h2><div class="fw-bar">' +
+      '<label style="flex:1;min-width:220px">Name<input id="s-name" value="' + esc(s.challenge.name) + '"></label>' +
+      '<label>Starts<input type="date" id="s-start" value="' + esc(s.challenge.start) + '"></label>' +
+      '<label>Ends<input type="date" id="s-end" value="' + esc(s.challenge.end) + '"></label></div>' +
+      '<div class="fw-bar" style="margin-top:10px"><button type="button" data-quick="week">This week</button><button type="button" data-quick="month">This month</button><button type="button" data-quick="quarter">This quarter</button></div>' +
+      '<h2 style="margin-top:18px">Scoring</h2><div class="fw-bar">' +
+      '<label>Score by<select id="s-by"><option value="driver">Driver (needs driver ID)</option><option value="vehicle">Vehicle</option></select></label>' +
+      '<label>Points per event / 100 mi<input type="number" id="s-pen" min="1" max="100" value="' + s.penalty + '"></label>' +
+      '<label>Miles to be ranked<input type="number" id="s-min" min="0" value="' + s.minMiles + '"></label></div>' +
+      '<h2 style="margin-top:18px">Names</h2><div class="fw-bar">' +
+      '<label>Leaderboard (MyGeotab + Drive)<select id="s-names"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous (Driver 1, 2…)</option></select></label>' +
+      '<label>Big screen<select id="s-snames"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous</option></select></label></div>' +
+      '<p class="fw-note">In Drive, each driver always sees their own row as "You".</p></div>' +
+      '<div class="fw-card"><h2>Rules and weights <span id="s-total" class="fw-total"></span></h2>' +
+      '<p class="fw-note" style="margin:-6px 0 10px">Tick the rules that count and give each a share. Shares must add up to 100.</p>' +
+      '<div class="fw-rules" id="s-rules" style="max-height:420px;overflow:auto">' + rules.map(function (r) {
+        var w = chosen[r.id] || 0;
+        return '<div class="r"><input type="checkbox" data-rule="' + esc(r.id) + '" data-name="' + esc(r.name) + '"' + (w > 0 ? ' checked' : '') + '><span>' + esc(r.name) + '</span><input type="number" min="0" max="100" data-w="' + esc(r.id) + '" value="' + w + '"' + (w > 0 ? '' : ' disabled') + '></div>';
+      }).join('') + '</div><div class="fw-bar" style="margin-top:10px"><button type="button" id="s-even">Split evenly</button></div></div></div>' +
+      '<div class="fw-bar"><button type="button" class="primary" id="s-save">Save and rescore</button><span id="s-msg" class="sub"></span></div>';
+    $('s-by').value = s.scoreBy; $('s-names').value = s.names; $('s-snames').value = s.screenNames;
+    updateTotal();
+  }
+  function readRuleInputs() {
+    return Array.prototype.map.call(document.querySelectorAll('#s-rules input[type=checkbox]'), function (c) {
+      var w = c.checked ? Math.max(0, parseInt(document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]').value, 10) || 0) : 0;
+      return { id: c.dataset.rule, name: c.dataset.name, weight: w };
+    }).filter(function (r) { return r.weight > 0; });
+  }
+  function updateTotal() {
+    var t = readRuleInputs().reduce(function (s, r) { return s + r.weight; }, 0), el = $('s-total');
+    if (el) { el.textContent = '· total ' + t + '%'; el.className = 'fw-total ' + (t === 100 ? 'ok' : 'bad'); }
+    return t;
+  }
+
+  // ---------- rendering: driver (Geotab Drive) ----------
+  async function renderDriver() {
+    var meId = null;
+    if (settings.scoreBy === 'vehicle') meId = driveState && driveState.device && driveState.device.id;
+    else {
+      var sess = await getSession();
+      if (window.__fwDemoMe) meId = window.__fwDemoMe;
+      else if (sess.userName) {
+        var u = await call('Get', { typeName: 'User', search: { name: sess.userName } }).catch(function () { return []; });
+        meId = u[0] && u[0].id;
+      }
+    }
+    var me = meId && data.list.find(function (x) { return x.id === meId; });
+    var top = data.qualified.slice(0, 10);
+    if (me && me.qualified && top.indexOf(me) < 0) top = top.concat([me]);
+    var vn = data.raw.vnames, rn = {}; data.raw.rules.forEach(function (r) { rn[r.id] = r.name; });
+    $('v-driver').innerHTML = banner() +
+      (me ? '<div class="fw-card" style="margin-bottom:14px"><div class="fw-hero">' + ring(me.score) + '<div style="flex:1;min-width:220px">' +
+        '<div style="font-size:18px;font-weight:650">' + (me.rank ? medal(me.rank, true) + ' You are #' + me.rank + ' of ' + data.qualified.length : 'Drive ' + fmt(Math.max(0, settings.minMiles - me.miles)) + ' more miles to get ranked') + '</div>' +
+        '<div class="sub" style="margin-top:4px">' + fmt(me.miles) + ' mi · ' + me.events.length + ' events' + (me.delta != null ? ' · ' + (me.delta >= 0 ? '<span class="up">up ' : '<span class="down">down ') + fmt(Math.abs(me.delta), 1) + '</span> from before' : '') + '</div>' +
+        '<div style="margin-top:6px">' + me.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join('') + '</div>' +
+        focusHtml(me) + '</div></div>' + ruleBars(me) + '</div>' :
+        '<div class="fw-card" style="margin-bottom:14px"><p class="fw-empty">No driving found for you in this challenge yet. Make sure you are logged in as the driver on this vehicle.</p></div>') +
+      '<div class="fw-card" style="margin-bottom:14px"><h2>Top drivers</h2>' + podium(settings.names, meId, false) + boardTable(top, settings.names, meId, { compact: true }) + '</div>' +
+      (me ? '<div class="fw-card"><h2>Your latest events</h2>' + eventsTable(me.events.slice(0, 10), vn, rn) + '</div>' : '');
+  }
+
+  // ---------- big screen ----------
+  function renderScreen() {
+    var el = $('fw-screen');
+    el.innerHTML = '<button type="button" class="fw-x" data-close-screen="1">Exit</button><h1>' + esc(settings.challenge.name) + '</h1>' +
+      '<p class="sub">Updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + ' · Fleet average ' + (data.avg == null ? '—' : fmt(data.avg, 1)) + '</p>' +
+      podium(settings.screenNames, null, false) + boardTable(data.qualified.slice(3, 13), settings.screenNames, null, { compact: true });
+  }
+  function openScreen() {
+    if (!data) return;
+    renderScreen(); $('fw-screen').hidden = false;
+    var el = $('fw-screen'); if (el.requestFullscreen) el.requestFullscreen().catch(function () { });
+    clearInterval(screenTimer);
+    screenTimer = setInterval(function () { refresh(true).then(function () { if (!$('fw-screen').hidden) renderScreen(); }); }, 5 * 60000);
+  }
+  function closeScreen() {
+    $('fw-screen').hidden = true; clearInterval(screenTimer);
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () { });
+  }
+
+  // ---------- flow ----------
+  function show(tab) {
+    view = tab;
+    ['board', 'attn', 'settings', 'driver'].forEach(function (t) { $('v-' + t).hidden = t !== tab; });
+    Array.prototype.forEach.call($('fw-tabs').children, function (c) { c.classList.toggle('on', c.dataset.tab === tab); });
+    if (tab === 'settings') renderSettings();
+    else if (data) render();
+  }
+  function render() {
+    if (!data) return;
+    if (isDrive) return renderDriver();
+    if (view === 'board') renderBoard();
+    if (view === 'attn') renderAttn();
+  }
+  async function refresh(quiet) {
+    if (loading) return; loading = true;
+    try {
+      if (!quiet) status('Loading…');
+      data = build(await loadData());
+      status('Scored ' + data.list.length + (settings.scoreBy === 'vehicle' ? ' vehicles' : ' drivers') + ' · updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
+      render();
+    } catch (e) {
+      status(e.message, true);
+      if (!isDrive && /No rules picked/.test(e.message)) show('settings');
+    } finally { loading = false; }
+  }
+
+  async function start() {
+    window.fwChalEnsureStyle();
+    var sess = await getSession(); window.__fwDb = sess.database || 'db';
+    await loadSettings();
+    $('fw-title').textContent = settings.challenge.name;
+    if (isDrive) {
+      $('fw-mgr-bar').hidden = true; $('fw-tabs').hidden = true;
+      $('fw-sub').textContent = 'Your score, your rank and the one habit to work on.';
+      view = 'driver'; ['board', 'attn', 'settings'].forEach(function (t) { $('v-' + t).hidden = true; }); $('v-driver').hidden = false;
+    }
+    await refresh();
+  }
+
+  // ---------- events ----------
+  var root = document.getElementById('fwChal');
+  root.addEventListener('click', async function (e) {
+    var t = e.target;
+    var tabBtn = t.closest('#fw-tabs button'); if (tabBtn) return show(tabBtn.dataset.tab);
+    if (t.closest('#fw-refresh')) return refresh();
+    if (t.closest('#fw-big')) return openScreen();
+    if (t.closest('[data-close-screen]')) return closeScreen();
+    if (t.closest('[data-close]')) { $('fw-detail').hidden = true; return; }
+    var row = t.closest('[data-id]'); if (row && !isDrive && !t.closest('#fw-screen')) return openDetail(row.dataset.id);
+    var q = t.closest('[data-quick]');
+    if (q) {
+      var n = new Date(), a, b;
+      if (q.dataset.quick === 'week') { a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7)); b = new Date(a.getTime() + 6 * DAY); }
+      if (q.dataset.quick === 'month') { a = new Date(n.getFullYear(), n.getMonth(), 1); b = new Date(n.getFullYear(), n.getMonth() + 1, 0); }
+      if (q.dataset.quick === 'quarter') { var qs = Math.floor(n.getMonth() / 3) * 3; a = new Date(n.getFullYear(), qs, 1); b = new Date(n.getFullYear(), qs + 3, 0); }
+      $('s-start').value = ymd(a); $('s-end').value = ymd(b); return;
+    }
+    if (t.closest('#s-even')) {
+      var boxes = document.querySelectorAll('#s-rules input[type=checkbox]:checked'), k = boxes.length; if (!k) return;
+      Array.prototype.forEach.call(boxes, function (c, i) { document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]').value = Math.floor(100 / k) + (i < 100 % k ? 1 : 0); });
+      return updateTotal();
+    }
+    if (t.closest('#s-save')) {
+      var msg = $('s-msg'), rules = readRuleInputs(), total = updateTotal();
+      if (!rules.length) { msg.textContent = 'Pick at least one rule.'; return; }
+      if (total !== 100) { msg.textContent = 'Rule shares add up to ' + total + '%. Make them 100% (or click Split evenly).'; return; }
+      if (!$('s-start').value || !$('s-end').value || $('s-end').value < $('s-start').value) { msg.textContent = 'Check the start and end dates.'; return; }
+      settings.challenge = { name: $('s-name').value.trim() || 'Driver Challenge', start: $('s-start').value, end: $('s-end').value };
+      settings.scoreBy = $('s-by').value; settings.names = $('s-names').value; settings.screenNames = $('s-snames').value;
+      settings.penalty = Math.max(1, +$('s-pen').value || 20); settings.minMiles = Math.max(0, +$('s-min').value || 0);
+      settings.rules = rules;
+      msg.textContent = 'Saving…';
+      try { await saveSettings(); msg.textContent = 'Saved for everyone in this database.'; }
+      catch (err) { msg.textContent = 'Saved in this browser only (' + err.message + ').'; }
+      $('fw-title').textContent = settings.challenge.name;
+      data = null; show('board'); refresh();
+    }
+  });
+  root.addEventListener('change', function (e) {
+    var c = e.target;
+    if (c.matches('#s-rules input[type=checkbox]')) {
+      var w = document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]');
+      w.disabled = !c.checked; if (c.checked && !+w.value) w.value = 10; if (!c.checked) w.value = 0;
+    }
+    if (c.closest('#s-rules')) updateTotal();
+  });
+  root.addEventListener('input', function (e) { if (e.target.closest('#s-rules')) updateTotal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (!$('fw-screen').hidden) closeScreen(); else $('fw-detail').hidden = true; }
+  });
+
+  // ---------- MyGeotab / Geotab Drive add-in lifecycle ----------
+  window.geotab = window.geotab || {};
+  window.geotab.addin = window.geotab.addin || {};
+  window.geotab.addin.fleetWolfDriverChallenge = function () {
+    return {
+      initialize: function (a, state, done) {
+        window.fwChalEnsureStyle(); api = a; driveState = state;
+        isDrive = !!(a.mobile && typeof a.mobile.exists === 'function' && a.mobile.exists()) || /[?&]view=driver/.test(location.search);
+        done();
+      },
+      focus: function (a, state) { window.fwChalEnsureStyle(); api = a; driveState = state || driveState; start(); },
+      blur: function () { closeScreen(); }
+    };
+  };
+
+  // Local preview only: ?demo=1 runs against made-up data, never inside MyGeotab.
+  window.addEventListener('load', function () {
+    if (!/[?&]demo=1/.test(location.search) || !window.FwDemoApi) return;
+    var addin = window.geotab.addin.fleetWolfDriverChallenge();
+    addin.initialize(window.FwDemoApi, window.FwDemoState || {}, function () { addin.focus(window.FwDemoApi, window.FwDemoState || {}); });
+  });
+})();
+</script>
+</body>
+</html>
