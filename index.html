@@ -191,6 +191,7 @@ window.fwChalEnsureStyle = function () {
     /* drawer + big screen */
     '.fw-drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--paper);border-left:1px solid var(--line);box-shadow:-20px 0 40px rgba(0,0,0,.45);padding:20px;overflow:auto;z-index:20}',
     '.fw-x{float:right}',
+    '.fw-drawer .fw-card{padding:12px}',
     '.fw-screen{position:fixed;inset:0;z-index:30;background:radial-gradient(1200px 700px at 50% -10%,#0d3554,var(--night) 60%);padding:3vh 4vw;overflow:auto;color:var(--ink)}',
     '.fw-screen h1{font-size:clamp(28px,3.4vw,56px)!important;text-align:center}',
     '.fw-screen>.sub{text-align:center;font-size:clamp(14px,1.4vw,22px)!important;margin-bottom:2vh}',
@@ -250,7 +251,10 @@ window.fwChalEnsureStyle();
   ];
 
   var api = null, isDrive = false, driveState = null, meId = null;
-  var S = { settings: null, defs: [], results: [], rec: { settings: null, defs: {}, results: {} }, mode: 'db' };
+  var S = { settings: null, defs: [], results: [], rec: { settings: null, defs: {}, results: {}, excls: {} }, mode: 'db' };
+  // Admin overrides: events removed from scoring (false positives), keyed by event id. Applies to every challenge.
+  var EXCL = {}, canOverride = false, sessUser = '', lastDetail = null;
+  var OVERRIDE_CLEARANCES = ['GroupEverythingSecurityId', 'GroupSupervisorSecurityId'];
   var meta = null, rawCache = {}, R = null, curId = null, tab = 'standings', editDef = null, loading = false, screenTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -323,7 +327,7 @@ window.fwChalEnsureStyle();
   // ---------- saved data: settings, challenges, past results (AddInData; falls back to this browser) ----------
   function defaultSettings() {
     return {
-      version: 2, rules: [], penalty: 20, minMilesWeek: 50, scoreBy: 'driver', names: 'full', screenNames: 'initials',
+      version: 2, overrideWho: 'admins', rules: [], penalty: 20, minMilesWeek: 50, scoreBy: 'driver', names: 'full', screenNames: 'initials',
       teams: [] // [{id, name, members:[driver or vehicle ids]}]
     };
   }
@@ -332,7 +336,7 @@ window.fwChalEnsureStyle();
     return {
       id: uid('c'), type: 'individual', who: 'individuals', name: now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + ' Challenge',
       start: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), end: ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
-      roundDays: 7, bracketSize: 'all', entrants: [], prizes: []
+      roundDays: 7, bracketSize: 'all', entrants: [], prizes: [], adjustments: [], excluded: []
     };
   }
   // Starting point for a new challenge of each type. Everything can be changed in step 2.
@@ -347,9 +351,9 @@ window.fwChalEnsureStyle();
     return d;
   }
   function localKey() { return 'fwChalStore:' + (window.__fwDb || 'db'); }
-  function persistLocal() { try { localStorage.setItem(localKey(), JSON.stringify({ settings: S.settings, defs: S.defs, results: S.results })); } catch (e) { } }
+  function persistLocal() { try { localStorage.setItem(localKey(), JSON.stringify({ settings: S.settings, defs: S.defs, results: S.results, excl: Object.keys(EXCL).map(function (k) { return EXCL[k]; }) })); } catch (e) { } }
   async function loadStore() {
-    S.defs = []; S.results = []; S.rec = { settings: null, defs: {}, results: {} };
+    S.defs = []; S.results = []; S.rec = { settings: null, defs: {}, results: {}, excls: {} }; EXCL = {};
     var set = null;
     try {
       var recs = await call('Get', { typeName: 'AddInData', search: { addInId: ADDIN_ID } });
@@ -359,10 +363,11 @@ window.fwChalEnsureStyle();
         if (d.fwChallenge) { set = d.fwChallenge; S.rec.settings = r.id; }
         else if (d.fwChallengeDef) { S.defs.push(d.fwChallengeDef); S.rec.defs[d.fwChallengeDef.id] = r.id; }
         else if (d.fwChallengeResult) { S.results.push(d.fwChallengeResult); S.rec.results[d.fwChallengeResult.id] = r.id; }
+        else if (d.fwChallengeExcl) { EXCL[d.fwChallengeExcl.id] = d.fwChallengeExcl; S.rec.excls[d.fwChallengeExcl.id] = r.id; }
       });
     } catch (e) {
       S.mode = 'local';
-      try { var l = JSON.parse(localStorage.getItem(localKey()) || 'null'); if (l) { set = l.settings; S.defs = l.defs || []; S.results = l.results || []; } } catch (e2) { }
+      try { var l = JSON.parse(localStorage.getItem(localKey()) || 'null'); if (l) { set = l.settings; S.defs = l.defs || []; S.results = l.results || []; (l.excl || []).forEach(function (x) { EXCL[x.id] = x; }); } } catch (e2) { }
     }
     S.settings = Object.assign(defaultSettings(), set || {});
     // Version 1 kept one challenge inside the settings.
@@ -371,10 +376,10 @@ window.fwChalEnsureStyle();
       delete S.settings.challenge;
     }
     if (S.settings.minMiles != null) { delete S.settings.minMiles; }
-    S.defs.forEach(function (d) { d.prizes = d.prizes || []; d.entrants = d.entrants || []; d.roundDays = d.roundDays || 7; d.who = d.who || 'individuals'; });
+    S.defs.forEach(function (d) { d.prizes = d.prizes || []; d.entrants = d.entrants || []; d.roundDays = d.roundDays || 7; d.who = d.who || 'individuals'; d.adjustments = d.adjustments || []; d.excluded = d.excluded || []; });
   }
   async function saveRec(kind, obj) {
-    var key = { settings: 'fwChallenge', def: 'fwChallengeDef', result: 'fwChallengeResult' }[kind];
+    var key = { settings: 'fwChallenge', def: 'fwChallengeDef', result: 'fwChallengeResult', excl: 'fwChallengeExcl' }[kind];
     var details = {}; details[key] = obj;
     persistLocal();
     if (S.mode !== 'db') return 'local';
@@ -473,6 +478,7 @@ window.fwChalEnsureStyle();
       var ik = keyOf(t); if (ik) x.mem[ik] = 1;
     });
     raw.events.forEach(function (e) {
+      if (EXCL[e.id]) return;
       var at = new Date(e.activeFrom); if (at < from || at >= to) return;
       var k = keyFn(e); if (!k) return; var x = p(k);
       x.counts[e.__rule] = (x.counts[e.__rule] || 0) + 1; x.events.push(e);
@@ -494,6 +500,21 @@ window.fwChalEnsureStyle();
       if (x.focus && x.focus.lost <= 0) x.focus = null;
       x.events.sort(function (a, b) { return new Date(b.activeFrom) - new Date(a.activeFrom); });
       return x;
+    });
+    list.sort(function (a, b) { return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || b.miles - a.miles; });
+    var rank = 0; list.forEach(function (x) { x.rank = x.qualified ? ++rank : null; });
+    return list;
+  }
+  // Admin score adjustments (whole challenge when round is null, otherwise one round) and
+  // entrants taken out of a challenge. Re-ranks afterwards.
+  function applyOverrides(def, list, roundIdx) {
+    var out = {}; (def.excluded || []).forEach(function (id) { out[id] = 1; });
+    list = list.filter(function (x) { return !out[x.id]; });
+    (def.adjustments || []).forEach(function (a) {
+      if ((a.round == null ? null : +a.round) !== roundIdx) return;
+      var x = list.find(function (p) { return p.id === a.who; }); if (!x || x.score == null) return;
+      x.score = Math.max(0, Math.min(100, Math.round((x.score + (+a.points || 0)) * 10) / 10));
+      x.adj = Math.round(((x.adj || 0) + (+a.points || 0)) * 10) / 10;
     });
     list.sort(function (a, b) { return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || b.miles - a.miles; });
     var rank = 0; list.forEach(function (x) { x.rank = x.qualified ? ++rank : null; });
@@ -546,7 +567,7 @@ window.fwChalEnsureStyle();
     var prevStart = new Date(start.getTime() - prevLen);
     var raw = await loadRaw(prevStart, stop);
     var ent = entrantFns(def);
-    var cur = score(raw, start, stop, ent.key, ent.name);
+    var cur = applyOverrides(def, score(raw, start, stop, ent.key, ent.name), null);
     var prev = score(raw, prevStart, start, ent.key, ent.name), prevBy = byId(prev);
     var weekFrom = new Date(Math.max(start.getTime(), stop.getTime() - 7 * DAY));
     var last7 = byId(score(raw, weekFrom, stop, ent.key, ent.name));
@@ -559,7 +580,7 @@ window.fwChalEnsureStyle();
       var rs = new Date(t), re = new Date(Math.min(t + rd, endX.getTime()));
       rounds.push({ i: i, start: rs, end: re, status: now < rs ? 'next' : now >= re ? 'done' : 'live' });
     }
-    var roundScores = rounds.map(function (r) { return r.status === 'next' ? {} : byId(score(raw, r.start, r.end < stop ? r.end : stop, ent.key, ent.name)); });
+    var roundScores = rounds.map(function (r) { return r.status === 'next' ? {} : byId(applyOverrides(def, score(raw, r.start, r.end < stop ? r.end : stop, ent.key, ent.name), r.i)); });
 
     function decorate(list, pBy) {
       list.forEach(function (x) {
@@ -570,6 +591,7 @@ window.fwChalEnsureStyle();
         x.series = roundScores.map(function (m, k) { return rounds[k].status === 'next' ? undefined : (m[x.id] && m[x.id].qualified ? m[x.id].score : null); }).filter(function (v) { return v !== undefined; });
         x.badges = [];
         if (x.qualified && x.events.length === 0) x.badges.push(['good', 'Clean sheet']);
+        if (x.adj) x.badges.push(['warn', 'Adjusted ' + (x.adj > 0 ? '+' : '') + fmt(x.adj, 1)]);
       });
       var best = list.filter(function (x) { return x.qualified && x.delta != null && x.delta >= 3; }).sort(function (a, b) { return b.delta - a.delta; })[0];
       if (best) best.badges.push(['info', 'Most improved']);
@@ -580,7 +602,8 @@ window.fwChalEnsureStyle();
     cur.forEach(function (x) { x.anon = (ent.teams ? 'Team ' : S.settings.scoreBy === 'vehicle' ? 'Vehicle ' : 'Driver ') + (ids.indexOf(x.id) + 1); });
     if (ent.teams) { var iids = indiv.map(function (x) { return x.id; }).sort(); indiv.forEach(function (x) { x.anon = 'Driver ' + (iids.indexOf(x.id) + 1); }); }
 
-    var out = { def: def, raw: raw, ent: ent, start: start, endX: endX, stop: stop, rounds: rounds, roundScores: roundScores, list: cur, qualified: cur.filter(function (x) { return x.qualified; }), indiv: indiv, prev: prev, finished: stop >= endX };
+    var evById = {}; raw.events.forEach(function (e) { evById[e.id] = e; });
+    var out = { def: def, raw: raw, ent: ent, evById: evById, start: start, endX: endX, stop: stop, rounds: rounds, roundScores: roundScores, list: cur, qualified: cur.filter(function (x) { return x.qualified; }), indiv: indiv, prev: prev, finished: stop >= endX };
     out.totalMiles = cur.reduce(function (s, x) { return s + x.miles; }, 0);
     out.totalEvents = cur.reduce(function (s, x) { return s + x.events.length; }, 0);
     out.avg = out.qualified.length ? out.qualified.reduce(function (s, x) { return s + x.score; }, 0) / out.qualified.length : null;
@@ -588,6 +611,7 @@ window.fwChalEnsureStyle();
     // Head-to-head and bracket entrants are drawn once (seeded by the period before the start) and kept.
     if ((def.type === 'h2h' || def.type === 'bracket') && !def.entrants.length) {
       var pool = ent.teams ? S.settings.teams.map(function (tm) { return tm.id; }) : prev.concat(cur).filter(function (x) { return x.miles > 0; }).map(function (x) { return x.id; });
+      pool = pool.filter(function (id) { return def.excluded.indexOf(id) < 0; });
       var seen = {}; pool = pool.filter(function (id) { if (seen[id]) return false; seen[id] = 1; return true; });
       pool.sort(function (a, b) {
         var pa = prevBy[a], pb = prevBy[b];
@@ -778,12 +802,48 @@ window.fwChalEnsureStyle();
       return '<div class="fw-rule-row"><div>' + esc(r.name) + ' <span class="pill mute">' + r.weight + '%</span></div><div class="fw-meter"><i style="width:' + r.score + '%;background:' + scoreColor(r.score) + '"></i></div><div style="text-align:right">' + r.count + ' ev</div></div>';
     }).join('');
   }
-  function eventsTable(list) {
+  function eventsTable(list, removable) {
     if (!list.length) return '<p class="fw-empty">No events.</p>';
     var rn = {}; R.raw.rules.forEach(function (r) { rn[r.id] = r.name; });
-    return '<table class="fw"><thead><tr><th>When</th><th>Rule</th><th>Vehicle</th></tr></thead><tbody>' + list.map(function (e) {
-      return '<tr><td>' + when(e.activeFrom) + '</td><td>' + esc(rn[e.__rule] || '') + '</td><td>' + esc(e.device ? meta.vnames[e.device.id] || e.device.id : '') + '</td></tr>';
+    return '<table class="fw"><thead><tr><th>When</th><th>Rule</th><th>Vehicle</th>' + (removable ? '<th></th>' : '') + '</tr></thead><tbody>' + list.map(function (e) {
+      return '<tr><td>' + when(e.activeFrom) + '</td><td>' + esc(rn[e.__rule] || '') + '</td><td>' + esc(e.device ? meta.vnames[e.device.id] || e.device.id : '') + '</td>' +
+        (removable ? '<td style="text-align:right"><button type="button" class="sm danger" data-act="exev" data-arg="' + esc(e.id) + '" title="Take this event out of every challenge score">Remove</button></td>' : '') + '</tr>';
     }).join('') + '</tbody></table>';
+  }
+  function ruleNameOf(id) { var r = meta.ruleMap[id]; return (r && r.name) || (S.settings.rules.find(function (x) { return x.id === id; }) || {}).name || id; }
+  function removedEventsFor(whoId) {
+    return Object.keys(EXCL).map(function (k) { return EXCL[k]; }).filter(function (x) { return !whoId || x.who === whoId || x.team === whoId; })
+      .sort(function (a, b) { return String(b.when).localeCompare(String(a.when)); });
+  }
+  function removedTable(list) {
+    if (!list.length) return '<p class="fw-empty">None.</p>';
+    return '<div style="overflow-x:auto"><table class="fw"><thead><tr><th>Event</th><th>Driver / vehicle</th><th>Reason</th><th>Removed by</th>' + (canOverride ? '<th></th>' : '') + '</tr></thead><tbody>' + list.map(function (x) {
+      return '<tr><td>' + when(x.when) + '<br><span class="sub">' + esc(x.rule) + '</span></td><td>' + esc(x.name) + '<br><span class="sub">' + esc(x.vehicle || '') + '</span></td><td>' + esc(x.reason) + '</td><td>' + esc(x.by || '') + '<br><span class="sub">' + when(x.at) + '</span></td>' +
+        (canOverride ? '<td><button type="button" class="sm" data-act="unexev" data-arg="' + esc(x.id) + '">Restore</button></td>' : '') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function adjustmentsTable(def, whoId) {
+    var list = (def.adjustments || []).filter(function (a) { return !whoId || a.who === whoId; });
+    if (!list.length) return '<p class="fw-empty">None.</p>';
+    var showWho = !whoId;
+    return '<div style="overflow-x:auto"><table class="fw"><thead><tr>' + (showWho ? '<th>' + (R.ent.teams ? 'Team' : 'Driver') + '</th>' : '') + '<th class="n">Points</th><th>Applies to</th><th>Reason</th><th>By</th>' + (canOverride ? '<th></th>' : '') + '</tr></thead><tbody>' + list.map(function (a) {
+      return '<tr>' + (showWho ? '<td>' + esc(entrantName(R, a.who)) + '</td>' : '') + '<td class="n" style="font-weight:650">' + (a.points > 0 ? '+' : '') + fmt(a.points, 1) + '</td><td>' + (a.round == null ? 'Whole challenge' : 'Round ' + (+a.round + 1)) + '</td><td>' + esc(a.reason) + '</td><td>' + esc(a.by || '') + '<br><span class="sub">' + when(a.at) + '</span></td>' +
+        (canOverride ? '<td><button type="button" class="sm" data-act="adjdel" data-arg="' + esc(a.id) + '">Undo</button></td>' : '') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function overridePanel(x, isEntrant) {
+    if (!canOverride) return '';
+    var d = R.def, rounds = R.rounds.filter(function (r) { return r.status !== 'next'; });
+    var removed = removedEventsFor(R.ent.teams && isEntrant ? null : x.id).filter(function (ev) { return !(R.ent.teams && isEntrant) || R.ent.teamOf[ev.who] === x.id; });
+    return '<div class="fw-card" style="margin-top:16px;border-color:var(--warn)"><h2 style="color:var(--warn)">Admin overrides</h2>' +
+      '<label>Reason (used for removals and adjustments)<input id="ov-reason" value="False positive" style="width:100%"></label>' +
+      (isEntrant ? '<h3 style="margin-top:12px">Adjust score</h3><div class="fw-bar"><label>Points (+ or −)<input type="number" id="ov-pts" step="0.5" placeholder="e.g. 2"></label>' +
+        '<label>Applies to<select id="ov-round"><option value="">Whole challenge</option>' + ((d.type === 'h2h' || d.type === 'bracket') ? rounds.map(function (r) { return '<option value="' + r.i + '">Round ' + (r.i + 1) + ' (' + shortDay(r.start) + ')</option>'; }).join('') : '') + '</select></label>' +
+        '<button type="button" class="sm primary" data-act="adjadd" data-arg="' + esc(x.id) + '">Add adjustment</button></div>' + adjustmentsTable(d, x.id) +
+        '<h3 style="margin-top:12px">This challenge</h3>' + (d.excluded.indexOf(x.id) >= 0 ? '<button type="button" class="sm" data-act="inwho" data-arg="' + esc(x.id) + '">Put back in this challenge</button>' :
+          '<button type="button" class="sm danger" data-act="exwho" data-arg="' + esc(x.id) + '">Take out of this challenge</button>' + ((d.type === 'h2h' || d.type === 'bracket') ? '<p class="fw-note">In a league or bracket they stay on the schedule and lose their remaining matchups.</p>' : '')) : '') +
+      '<h3 style="margin-top:12px">Removed events</h3>' + removedTable(removed) +
+      '<p class="fw-note">Removing an event takes it out of every challenge. Everything here is logged with who did it and when (Overrides tab).</p></div>';
   }
   function badges(x) { return x.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join(''); }
   function podium(list, mode, me, click) {
@@ -818,7 +878,7 @@ window.fwChalEnsureStyle();
   function tabsFor(def) {
     var t = [['standings', def.type === 'h2h' ? 'League table' : def.type === 'bracket' ? 'Bracket' : 'Standings']];
     if (def.type === 'h2h') t.push(['schedule', 'Schedule']);
-    t.push(['trends', 'Trends'], ['prizes', 'Prizes'], ['attn', 'Needs attention'], ['past', 'Past results'], ['edit', 'Challenge settings'], ['scoring', 'Scoring & teams']);
+    t.push(['trends', 'Trends'], ['prizes', 'Prizes'], ['attn', 'Needs attention'], ['past', 'Past results'], ['overrides', 'Overrides'], ['edit', 'Challenge settings'], ['scoring', 'Scoring & teams']);
     return t;
   }
   function renderTabs() {
@@ -951,6 +1011,16 @@ window.fwChalEnsureStyle();
       '<p class="fw-note">Flags: score under 70, down 5+ points from before the challenge, a rough last 7 days (3+ events at twice the fleet\'s rate), or in the bottom 20%. Always individual drivers with real names, and only in MyGeotab.</p></div>';
   }
 
+  function viewOverrides() {
+    var d = R.def;
+    return banner() + '<div class="fw-card"><h2>Overrides log</h2><p class="fw-note" style="margin:-6px 0 10px">' +
+      (canOverride ? 'To change something, click a driver anywhere in the add-in and use "Admin overrides" in their details.' : 'Only Administrator or Supervisor clearances can make overrides. You can see the log.') + '</p>' +
+      '<h3>Score adjustments in this challenge</h3>' + adjustmentsTable(d, null) +
+      '<h3 style="margin-top:14px">Taken out of this challenge</h3>' + (d.excluded.length ? '<table class="fw"><tbody>' + d.excluded.map(function (id) {
+        return '<tr><td>' + esc(entrantName(R, id)) + '</td><td style="text-align:right">' + (canOverride ? '<button type="button" class="sm" data-act="inwho" data-arg="' + esc(id) + '">Put back</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="fw-empty">None.</p>') +
+      '<h3 style="margin-top:14px">Removed events (all challenges)</h3>' + removedTable(removedEventsFor(null)) + '</div>';
+  }
   function viewPast() {
     if (!S.results.length) return '<div class="fw-card"><h2>Past results</h2><p class="fw-empty">Nothing saved yet. On the Prizes tab, click "Save final results" when a challenge ends.</p></div>';
     return '<div class="fw-card"><h2>Past results</h2><div class="fw-scroll"><table class="fw"><thead><tr><th>Challenge</th><th>Type</th><th>Dates</th><th>Top 3</th><th>Prize winners</th><th></th></tr></thead><tbody>' +
@@ -1041,7 +1111,8 @@ window.fwChalEnsureStyle();
       '<h2 style="margin-top:18px">Names</h2><div class="fw-bar">' +
       '<label>Leaderboards (MyGeotab + Drive)<select id="s-names"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous (Driver 1, 2…)</option></select></label>' +
       '<label>Big screen<select id="s-snames"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous</option></select></label></div>' +
-      '<p class="fw-note">In Drive, each driver always sees their own row as "You". Team names always show.</p></div>' +
+      '<p class="fw-note">In Drive, each driver always sees their own row as "You". Team names always show.</p>' +
+      '<h2 style="margin-top:18px">Admin overrides</h2><div class="fw-bar"><label>Who can remove events and adjust scores<select id="s-ovwho"' + (canOverride ? '' : ' disabled') + '><option value="admins">Administrator and Supervisor clearances</option><option value="all">Anyone who can open this page in MyGeotab</option></select></label></div></div>' +
       '<div class="fw-card"><h2>Rules and weights <span id="s-total" class="fw-total"></span></h2>' +
       '<p class="fw-note" style="margin:-6px 0 10px">Tick the rules that count and give each a share. Shares must add up to 100.</p>' +
       '<div class="fw-rules" id="s-rules" style="max-height:360px;overflow:auto">' + rules.map(function (r) {
@@ -1061,7 +1132,7 @@ window.fwChalEnsureStyle();
       }).join('') + '</div></div>' +
       '<div class="fw-bar"><button type="button" class="primary" data-act="ssave">Save scoring &amp; teams</button><span id="s-msg" class="sub"></span></div>';
   }
-  function afterScoring() { $('s-by').value = S.settings.scoreBy; $('s-names').value = S.settings.names; $('s-snames').value = S.settings.screenNames; updateTotal(); }
+  function afterScoring() { $('s-ovwho').value = S.settings.overrideWho || 'admins'; $('s-by').value = S.settings.scoreBy; $('s-names').value = S.settings.names; $('s-snames').value = S.settings.screenNames; updateTotal(); }
   function readRuleInputs() {
     return Array.prototype.map.call(document.querySelectorAll('#s-rules input[type=checkbox]'), function (c) {
       var w = c.checked ? Math.max(0, parseInt(document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]').value, 10) || 0) : 0;
@@ -1081,9 +1152,13 @@ window.fwChalEnsureStyle();
 
   // ---------- driver details drawer (MyGeotab) ----------
   function openDetail(id, ind) {
+    lastDetail = { id: id, ind: ind };
     var list = ind || !R.ent.teams ? R.indiv : R.list;
-    var x = list.find(function (p) { return p.id === id; }) || R.indiv.find(function (p) { return p.id === id; }); if (!x) return;
+    var x = list.find(function (p) { return p.id === id; }) || R.indiv.find(function (p) { return p.id === id; });
+    if (!x && R.def.excluded.indexOf(id) >= 0) x = { id: id, name: entrantName(R, id), score: null, miles: 0, events: [], byRule: [], badges: [], series: [], need: 0 };
+    if (!x) return;
     var isTeam = R.ent.teams && list === R.list;
+    var isEntrant = !R.ent.teams || isTeam;
     var d = $('fw-detail');
     d.innerHTML = '<button type="button" class="fw-x" data-act="close">Close</button><h2 style="font-size:18px">' + esc(x.name) + (isTeam ? ' <span class="pill info">team</span>' : '') + '</h2>' +
       '<div class="fw-hero" style="margin:12px 0">' + ring(x.score) + '<div>' +
@@ -1091,7 +1166,9 @@ window.fwChalEnsureStyle();
       '<div class="sub" style="margin-top:4px">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events · ' + arrow(x.delta) + ' vs before</div>' +
       '<div style="margin-top:6px">' + badges(x) + trendPill(x.mom) + '</div><div style="margin-top:6px">' + spark(x.series, 160, 34) + '</div></div></div>' +
       (isTeam ? '<h2>Team members</h2>' + boardTable(R.indiv.filter(function (p) { return R.ent.teamOf[p.id] === x.id; }), 'full', null, { compact: true, ind: true }) : focusHtml(x)) +
-      ruleBars(x) + '<h2 style="margin-top:16px">Latest events</h2>' + eventsTable(x.events.slice(0, 25));
+      (R.def.excluded.indexOf(x.id) >= 0 ? '<p><span class="pill bad">Taken out of this challenge</span></p>' : '') +
+      ruleBars(x) + '<h2 style="margin-top:16px">Latest events</h2>' + eventsTable(x.events.slice(0, 25), canOverride && !isTeam) +
+      overridePanel(x, isEntrant);
     d.hidden = false;
   }
 
@@ -1264,6 +1341,13 @@ window.fwChalEnsureStyle();
       });
       rows.push(['Champion', R.bracket.champion ? entrantName(R, R.bracket.champion) : 'Not decided']);
     }
+    var ex = removedEventsFor(null), adj = d.adjustments || [];
+    if (ex.length || adj.length || d.excluded.length) {
+      rows.push([], ['ADMIN OVERRIDES'], ['Kind', 'Who', 'Detail', 'Reason', 'By', 'When']);
+      adj.forEach(function (a) { rows.push(['Score adjustment', entrantName(R, a.who), (a.points > 0 ? '+' : '') + a.points + ' pts, ' + (a.round == null ? 'whole challenge' : 'round ' + (+a.round + 1)), a.reason, a.by, a.at]); });
+      d.excluded.forEach(function (id) { rows.push(['Taken out of challenge', entrantName(R, id), '', '', '', '']); });
+      ex.forEach(function (x) { rows.push(['Event removed', x.name, x.rule + ' on ' + new Date(x.when).toLocaleString() + (x.vehicle ? ' (' + x.vehicle + ')' : ''), x.reason, x.by, x.at]); });
+    }
     if (R.prizes.length) {
       rows.push([], ['PRIZES'], ['Prize', 'How', 'Status', 'Winner / on track', 'Closest']);
       R.prizes.forEach(function (P) { rows.push([P.pz.text, P.title, P.final ? 'Won' : 'Trending', P.leaders.map(function (l) { return l.name + ' (' + l.txt + ')'; }).join('; '), P.chasers.map(function (l) { return l.name + ' (' + l.txt + ')'; }).join('; ')]); });
@@ -1291,6 +1375,34 @@ window.fwChalEnsureStyle();
     catch (e) { status('Couldn\'t save results: ' + e.message, true); }
   }
 
+  // ---------- admin overrides ----------
+  async function override(act, arg) {
+    if (!canOverride) return;
+    var def = currentDef(), reasonEl = $('ov-reason'), reason = (reasonEl && reasonEl.value.trim()) || 'False positive', now = new Date().toISOString();
+    try {
+      if (act === 'exev') {
+        var e = R.evById[arg]; if (!e) return;
+        var who = keyOf(e);
+        var x = { id: e.id, when: e.activeFrom, ruleId: e.__rule, rule: ruleNameOf(e.__rule), who: who, name: who ? indName(who) : 'Unknown driver', vehicle: e.device ? meta.vnames[e.device.id] || '' : '', reason: reason, by: sessUser, at: now };
+        EXCL[e.id] = x; await saveRec('excl', x);
+      }
+      if (act === 'unexev') { delete EXCL[arg]; await removeRec('excl', arg); }
+      if (act === 'adjadd') {
+        var pts = parseFloat($('ov-pts').value);
+        if (!pts) { $('ov-pts').focus(); status('Enter the points to add (or a minus number to take off).', true); return; }
+        var rv = $('ov-round').value;
+        def.adjustments.push({ id: uid('a'), who: arg, points: pts, round: rv === '' ? null : +rv, reason: reason === 'False positive' ? 'Admin adjustment' : reason, by: sessUser, at: now });
+        await saveRec('def', def);
+      }
+      if (act === 'adjdel') { def.adjustments = def.adjustments.filter(function (a) { return a.id !== arg; }); await saveRec('def', def); }
+      if (act === 'exwho') { if (!confirm('Take ' + entrantName(R, arg) + ' out of "' + def.name + '"? You can put them back later.')) return; def.excluded.push(arg); await saveRec('def', def); }
+      if (act === 'inwho') { def.excluded = def.excluded.filter(function (id) { return id !== arg; }); await saveRec('def', def); }
+    } catch (err) { status('Couldn\'t save the override: ' + err.message, true); return; }
+    var keep = lastDetail, drawerOpen = !$('fw-detail').hidden;
+    await refresh(true);
+    if (drawerOpen && keep) openDetail(keep.id, keep.ind);
+  }
+
   // ---------- flow ----------
   function render() {
     var v = $('fw-view');
@@ -1302,7 +1414,7 @@ window.fwChalEnsureStyle();
     if (!R) { v.innerHTML = ''; return; }
     if (R.upcoming) { v.innerHTML = banner() + '<div class="fw-card"><h2>This challenge starts ' + niceDay(R.start) + '</h2><p class="sub">' + TYPES[R.def.type].desc + '</p></div>' + (tab === 'prizes' ? '' : ''); return; }
     if (tab === 'schedule' && !R.h2h) tab = 'standings';
-    v.innerHTML = tab === 'schedule' ? viewSchedule() : tab === 'trends' ? viewTrends() : tab === 'prizes' ? viewPrizes() : tab === 'attn' ? viewAttn() : viewStandings();
+    v.innerHTML = tab === 'overrides' ? viewOverrides() : tab === 'schedule' ? viewSchedule() : tab === 'trends' ? viewTrends() : tab === 'prizes' ? viewPrizes() : tab === 'attn' ? viewAttn() : viewStandings();
   }
   async function refresh(quiet) {
     if (loading) return; loading = true;
@@ -1337,6 +1449,15 @@ window.fwChalEnsureStyle();
       if (!isDrive) saveRec('def', d).catch(function () { });
     }
     if (S.settings.__suggested) { delete S.settings.__suggested; if (!isDrive) saveRec('settings', S.settings).catch(function () { }); }
+    sessUser = sess.userName || '';
+    canOverride = false;
+    if (!isDrive) {
+      if (S.settings.overrideWho === 'all') canOverride = true;
+      else if (sessUser) {
+        var me2 = await call('Get', { typeName: 'User', search: { name: sessUser } }).catch(function () { return []; });
+        canOverride = !!(me2[0] && (me2[0].securityGroups || []).some(function (g) { return OVERRIDE_CLEARANCES.indexOf(g.id) >= 0; }));
+      }
+    }
     if (isDrive) {
       $('fw-mgr-bar').hidden = true;
       $('fw-sub').textContent = 'Your score, your rank, your prizes and the one habit to work on.';
@@ -1372,6 +1493,7 @@ window.fwChalEnsureStyle();
       if (act === 'csv') return exportCurrent();
       if (act === 'print') return window.print();
       if (act === 'archive') return archive();
+      if (act === 'exev' || act === 'unexev' || act === 'adjadd' || act === 'adjdel' || act === 'exwho' || act === 'inwho') return override(act, arg);
       if (act === 'pastcsv') return exportPast(arg);
       if (act === 'pastdel') {
         if (!confirm('Delete these saved results? This can\'t be undone.')) return;
@@ -1401,7 +1523,7 @@ window.fwChalEnsureStyle();
         if (usesTeams(d) && S.settings.teams.length < 2) { msg.textContent = 'Set up at least 2 teams first (Scoring & teams tab).'; return; }
         if (d.type === 'bracket') { if (d.entrants.length) fixBracketEnd(d); else { var est = bracketSizeFor(d, d.bracketSize === 'all' ? 16 : +d.bracketSize); d.end = ymd(new Date(parseDay(d.start).getTime() + est.rounds * d.roundDays * DAY - DAY)); } }
         var i = S.defs.findIndex(function (x) { return x.id === d.id; });
-        if (i >= 0) S.defs[i] = clone(d); else S.defs.push(clone(d));
+        if (i >= 0) { d.adjustments = S.defs[i].adjustments || []; d.excluded = S.defs[i].excluded || []; S.defs[i] = clone(d); } else S.defs.push(clone(d));
         msg.textContent = 'Saving…';
         try { var where = await saveRec('def', S.defs.find(function (x) { return x.id === d.id; })); msg.textContent = where === 'local' ? 'Saved in this browser only.' : 'Saved for everyone in this database.'; }
         catch (err) { msg.textContent = 'Couldn\'t save: ' + err.message; return; }
@@ -1437,6 +1559,7 @@ window.fwChalEnsureStyle();
         readTeamInputs();
         var s = S.settings;
         var byChanged = s.scoreBy !== $('s-by').value;
+        if (canOverride) s.overrideWho = $('s-ovwho').value;
         s.scoreBy = $('s-by').value; s.names = $('s-names').value; s.screenNames = $('s-snames').value;
         s.penalty = Math.max(1, +$('s-pen').value || 20); s.minMilesWeek = Math.max(0, +$('s-min').value || 0);
         s.rules = rules; s.teams = clone(teamDraft);

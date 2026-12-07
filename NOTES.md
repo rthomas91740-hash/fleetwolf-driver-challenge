@@ -13,6 +13,8 @@ Running log of notes from the owner, oldest first, with what happened to each.
 4. **Pick the type first.** "You choose the challenge and then set it… like for the bracket, maybe it's a week score at a time."
    - Status: built. + New challenge now opens on step 1 (pick the type), then step 2 (dates, round length, prizes). Each type starts with sensible defaults. A bracket uses one-week rounds: the higher weekly score moves on.
 5. "Room to grow is huge."
+6. **Admin override.** "We need to have an administrator override score or something... that way if there's a false positive or something gets counted we can remove."
+   - Status: built 2026-12-07, tested on demo data. Remove an event (all challenges), adjust a score ± points (whole challenge or one round), or take someone out of a challenge. Each needs a reason and is logged with who and when (Overrides tab, CSV). Administrator and Supervisor clearances only, unless the setting opens it up. Custom clearances count as not allowed for now.
 
 ## Open items
 - [x] Public repo `fleetwolf-driver-challenge` created, pushed and Pages live 2026-12-07.

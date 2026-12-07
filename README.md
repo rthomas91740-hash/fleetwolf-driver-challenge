@@ -20,6 +20,13 @@ Pick the type first (**+ New challenge**, step 1), then set dates, round length 
 - **Scoring & teams:** rules and weights, points per event, miles per week to be ranked, how names show, and team setup.
 - **Export CSV** (standings, rule counts, weekly scores, league schedule, bracket, prizes), **Print**, and **Big screen** for a dispatch TV.
 
+## Admin overrides
+For false positives and other fixes. Only Administrator and Supervisor clearances get the controls (a setting can open it to anyone who can open the page in MyGeotab). Drivers never see them.
+- **Remove an event:** in any driver's details, click Remove next to the event and give a reason. It stops counting in every challenge (rounds, matchups and brackets rescore) and can be restored.
+- **Adjust a score:** ± points for the whole challenge, or for one round in a league or bracket (which can flip a matchup). Shows an "Adjusted" tag on the leaderboard.
+- **Take someone out of a challenge** (leave, new hire) and put them back later. In a league or bracket they lose their remaining matchups.
+- Everything is logged with the reason, who did it and when, on the **Overrides** tab and in the CSV export.
+
 ## Driver screen (Geotab Drive: "My Driver Score")
 - Chips to switch between running challenges.
 - Their own score, rank and medals. For a league: this week's matchup (you vs opponent, live scores), record, streak and next opponent. For a bracket: still in or knocked out, and the current matchup. For teams: the team's rank, plus how the driver's own score helps the team.
@@ -38,7 +45,7 @@ Finishing place (or champion / runner-up for a bracket) · Score at or above a n
 - "Change" compares with the period just before the challenge. "Momentum" compares the last 7 days with the whole challenge.
 
 ## Data used (read only)
-`Rule`, `User`, `Device`, `Group`, `ExceptionEvent` (one search per picked rule), `Trip` (miles). Saved data lives in the database as `AddInData` (id `atVux1KFyQAqLJ7lZr-WI-A`): one record for scoring and teams, one per challenge, and one per saved result. Everyone in the database sees the same challenges. If the user can't write AddInData, saved data falls back to that browser.
+`Rule`, `User`, `Device`, `Group`, `ExceptionEvent` (one search per picked rule), `Trip` (miles). Saved data lives in the database as `AddInData` (id `atVux1KFyQAqLJ7lZr-WI-A`): one record for scoring and teams, one per challenge (including its adjustments), one per saved result, and one per removed event. Everyone in the database sees the same challenges. If the user can't write AddInData, saved data falls back to that browser.
 
 ## Install
 1. Public GitHub repo `fleetwolf-driver-challenge`, GitHub Pages on (main, root). Live at https://rthomas91740-hash.github.io/fleetwolf-driver-challenge/index.html

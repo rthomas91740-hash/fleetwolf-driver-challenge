@@ -17,6 +17,7 @@
   var last = ['North', 'South', 'Rivera', 'Kim', 'Reed', 'Lane', 'Stone', 'Brooks', 'Hale', 'Cruz', 'Ford', 'Wells', 'Shaw', 'Ward'];
   var groups = [{ id: 'gNorth', name: 'North Yard' }, { id: 'gSouth', name: 'South Yard' }, { id: 'gWest', name: 'West Yard' }];
   var users = first.map(function (f, i) { return { id: 'u' + i, name: 'driver' + i + '@demo.invalid', firstName: f, lastName: last[i], isDriver: true, companyGroups: [{ id: groups[i % 3].id }] }; });
+  var manager = { id: 'm1', name: 'manager@demo.invalid', firstName: 'Demo', lastName: 'Manager', isDriver: false, securityGroups: [{ id: 'GroupEverythingSecurityId' }] };
   var devices = users.map(function (u, i) { return { id: 'd' + i, name: 'Truck ' + String(i + 1).padStart(2, '0') }; });
   // Each driver has a "style": how many events per 100 mi per rule, and some get better or worse over time.
   var style = users.map(function (u, i) { return { risk: 0.15 + rand() * (i % 5 === 0 ? 2.2 : 0.9), trend: (rand() - 0.5) * 1.4, part: i === 13 ? 0.1 : 1 }; });
@@ -69,7 +70,7 @@
     if (method === 'Get') {
       switch (p.typeName) {
         case 'Rule': return rules;
-        case 'User': return s.name ? users.filter(function (u) { return u.name === s.name; }) : users;
+        case 'User': return s.name ? users.concat([manager]).filter(function (u) { return u.name === s.name; }) : users;
         case 'Device': return devices;
         case 'Group': return groups;
         case 'Trip': return trips.filter(function (t) { return inRange(t, 'start', s); });
