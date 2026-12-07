@@ -15,6 +15,10 @@ Running log of notes from the owner, oldest first, with what happened to each.
 5. "Room to grow is huge."
 6. **Admin override.** "We need to have an administrator override score or something... that way if there's a false positive or something gets counted we can remove."
    - Status: built 2026-12-07, tested on demo data. Remove an event (all challenges), adjust a score ± points (whole challenge or one round), or take someone out of a challenge. Each needs a reason and is logged with who and when (Overrides tab, CSV). Administrator and Supervisor clearances only, unless the setting opens it up. Custom clearances count as not allowed for now.
+7. **First install in fleetwolf2: "no options under challenge… this should display driver score and drivers opponents and what's causing drivers score."**
+   - Cause not confirmed. fleetwolf2's rules, events and trips read fine through the connector. The add-in only filled the Challenge list after scoring finished, so any error (or a slow load) left it blank.
+   - Fixed 2026-12-07: the list and tabs fill in right away, and errors now show on screen in a red box with the message.
+   - Added a **Drivers** tab (opens first): one card per driver with score, rank, trend, who they're up against now (league opponent and live score, bracket matchup, team, or the driver just ahead) and "What's costing points" (points lost per rule). Driver details and the Drive screen now show "What's causing the score" with points lost per rule.
 
 ## Open items
 - [x] Public repo `fleetwolf-driver-challenge` created, pushed and Pages live 2026-12-07.

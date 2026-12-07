@@ -88,7 +88,7 @@
   if (driver) window.__fwDemoMe = 'u4';
   window.FwDemoState = driver ? { device: { id: 'd4' } } : {};
   window.FwDemoApi = {
-    call: function (method, params, ok, fail) { setTimeout(function () { try { ok(handle(method, params)); } catch (e) { fail(e); } }, 60); },
+    call: function (method, params, ok, fail) { Promise.resolve().then(function () { try { ok(handle(method, params)); } catch (e) { fail(e); } }); },
     getSession: function (cb) { cb({ database: 'demo_fleet', userName: driver ? 'driver4@demo.invalid' : 'manager@demo.invalid' }); }
   };
 })();

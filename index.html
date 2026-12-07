@@ -140,6 +140,19 @@ window.fwChalEnsureStyle = function () {
     '.fw-focus{border-left:4px solid var(--warn);background:var(--soft);border-radius:8px;padding:10px 12px;margin-top:10px}',
     '.fw-focus b{color:var(--warn)}',
     '.fw-rule-row{display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 70px;gap:10px;align-items:center;padding:5px 0;font-size:13px}',
+    /* driver cards */
+    '.fw-dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}',
+    '.fw-dcard{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:10px}',
+    '.fw-dcard:hover{border-color:var(--blue)}',
+    '.fw-dcard .top{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center}',
+    '.fw-dcard .nm{font-weight:650;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.fw-dcard .sc{font-size:30px;font-weight:700;line-height:1}',
+    '.fw-dcard .rk{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--soft);font-size:12px;color:var(--muted)}',
+    '.fw-dcard .opp{font-size:13px;background:var(--soft);border-radius:8px;padding:7px 10px}',
+    '.fw-dcard .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}',
+    '.fw-cost{display:grid;grid-template-columns:1fr 70px 44px;gap:8px;align-items:center;font-size:13px;padding:2px 0}',
+    '.fw-cost b{color:var(--bad);text-align:right}',
+    '.fw-cost.ok{display:block;color:var(--good)}',
     /* head-to-head */
     '.fw-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;text-align:center}',
     '.fw-vs .side{background:var(--soft);border-radius:12px;padding:14px}',
@@ -255,7 +268,7 @@ window.fwChalEnsureStyle();
   // Admin overrides: events removed from scoring (false positives), keyed by event id. Applies to every challenge.
   var EXCL = {}, canOverride = false, sessUser = '', lastDetail = null;
   var OVERRIDE_CLEARANCES = ['GroupEverythingSecurityId', 'GroupSupervisorSecurityId'];
-  var meta = null, rawCache = {}, R = null, curId = null, tab = 'standings', editDef = null, loading = false, screenTimer = null;
+  var meta = null, rawCache = {}, R = null, curId = null, tab = 'drivers', editDef = null, loading = false, screenTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- helpers ----------
@@ -798,9 +811,19 @@ window.fwChalEnsureStyle();
       '<div class="fw-focus" style="border-color:var(--good)"><b style="color:var(--good)">Clean driving so far.</b><div style="font-size:13px">Keep it up.</div></div>';
   }
   function ruleBars(x) {
-    return '<h2 style="margin-top:16px">Score by rule</h2>' + x.byRule.map(function (r) {
-      return '<div class="fw-rule-row"><div>' + esc(r.name) + ' <span class="pill mute">' + r.weight + '%</span></div><div class="fw-meter"><i style="width:' + r.score + '%;background:' + scoreColor(r.score) + '"></i></div><div style="text-align:right">' + r.count + ' ev</div></div>';
-    }).join('');
+    return '<h2 style="margin-top:16px">What\'s causing the score</h2>' + x.byRule.slice().sort(function (a, b) { return b.lost - a.lost; }).map(function (r) {
+      return '<div class="fw-rule-row"><div>' + esc(r.name) + ' <span class="pill mute">' + r.weight + '%</span></div><div class="fw-meter"><i style="width:' + r.score + '%;background:' + scoreColor(r.score) + '"></i></div>' +
+        '<div style="text-align:right;white-space:nowrap">' + r.count + ' ev · <b style="color:' + (r.lost > 0.05 ? 'var(--bad)' : 'var(--good)') + '">' + (r.lost > 0.05 ? '−' + fmt(r.lost, 1) : '0') + '</b></div></div>';
+    }).join('') + '<p class="fw-note">Red number = points that rule is costing. Bar = that rule\'s own score out of 100.</p>';
+  }
+  // Points lost by rule, biggest first, as small lines for a card.
+  function costLines(x, n) {
+    var hit = x.byRule.filter(function (r) { return r.lost > 0.05; }).sort(function (a, b) { return b.lost - a.lost; });
+    if (!hit.length) return '<div class="fw-cost ok">Nothing is costing points. Clean so far.</div>';
+    var max = hit[0].lost;
+    return hit.slice(0, n || 3).map(function (r) {
+      return '<div class="fw-cost"><span>' + esc(r.name) + ' <span class="sub">' + r.count + ' ev</span></span><span class="fw-meter" style="min-width:0"><i style="width:' + Math.max(6, r.lost / max * 100) + '%;background:var(--bad)"></i></span><b>−' + fmt(r.lost, 1) + '</b></div>';
+    }).join('') + (hit.length > (n || 3) ? '<div class="sub" style="font-size:11px">+' + (hit.length - (n || 3)) + ' more</div>' : '');
   }
   function eventsTable(list, removable) {
     if (!list.length) return '<p class="fw-empty">No events.</p>';
@@ -876,7 +899,7 @@ window.fwChalEnsureStyle();
 
   // ---------- manager views ----------
   function tabsFor(def) {
-    var t = [['standings', def.type === 'h2h' ? 'League table' : def.type === 'bracket' ? 'Bracket' : 'Standings']];
+    var t = [['drivers', 'Drivers'], ['standings', def.type === 'h2h' ? 'League table' : def.type === 'bracket' ? 'Bracket' : 'Standings']];
     if (def.type === 'h2h') t.push(['schedule', 'Schedule']);
     t.push(['trends', 'Trends'], ['prizes', 'Prizes'], ['attn', 'Needs attention'], ['past', 'Past results'], ['overrides', 'Overrides'], ['edit', 'Challenge settings'], ['scoring', 'Scoring & teams']);
     return t;
@@ -911,6 +934,53 @@ window.fwChalEnsureStyle();
       '<div class="fw-card"><h2>' + (R.ent.teams ? 'Team standings' : 'Standings') + '</h2>' + boardTable(R.list, S.settings.names, null, { click: true }) +
       '<p class="fw-note">Score starts at 100. Each rule loses points by how often it happens per 100 miles, weighted by its share. "Change" compares with the period just before the challenge. Trend line = each round\'s score. Click a row for details.</p></div>' +
       (R.ent.teams ? '<div class="fw-card"><h2>Drivers on teams</h2>' + boardTable(R.indiv, S.settings.names, null, { click: true, ind: true }) + '</div>' : '');
+  }
+  // Who each driver is up against right now.
+  function opponentLine(x, entrantId) {
+    var d = R.def, me = entrantId;
+    if (d.type === 'h2h' && R.h2h) {
+      var cur = R.h2h.schedule.find(function (s) { return s.round.status === 'live'; }) || R.h2h.schedule.filter(function (s) { return s.round.status === 'done'; }).pop();
+      var m = cur && cur.matches.find(function (mm) { return mm.a === me || mm.b === me; });
+      if (!m) return '<span class="sub">Not in this league</span>';
+      if (m.status === 'bye') return '<span class="sub">Bye this round</span>';
+      var opp = m.a === me ? m.b : m.a, mine = m.a === me ? m.sa : m.sb, theirs = m.a === me ? m.sb : m.sa;
+      var state = m.winner === me ? '<span class="pill good">' + (m.status === 'done' ? 'won' : 'winning') + '</span>' : m.winner ? '<span class="pill bad">' + (m.status === 'done' ? 'lost' : 'losing') + '</span>' : '<span class="pill mute">tied</span>';
+      var T = R.h2h.table.find(function (t) { return t.id === me; });
+      return 'vs <b>' + esc(entrantName(R, opp)) + '</b> · <b>' + fmt(mine, 1) + '</b> to ' + fmt(theirs, 1) + ' ' + state + (T ? ' <span class="sub">· record ' + T.w + '-' + T.l + (T.t ? '-' + T.t : '') + '</span>' : '') +
+        (mine == null && m.status === 'live' ? '<div class="sub" style="font-size:11px">No score yet this round: needs ' + fmt(S.settings.minMilesWeek * d.roundDays / 7) + ' mi.</div>' : '');
+    }
+    if (d.type === 'bracket' && R.bracket) {
+      var B = R.bracket;
+      if (!B.seedOf[me]) return '<span class="sub">Not in this bracket</span>';
+      if (B.champion === me) return '<span class="pill good">Champion</span>';
+      if (B.eliminated[me]) return '<span class="pill mute">Out in ' + B.cols[B.eliminated[me] - 1].name + '</span>';
+      var live = null; B.cols.forEach(function (c) { c.matches.forEach(function (mm) { if ((mm.a === me || mm.b === me) && mm.status === 'live') live = { c: c, m: mm }; }); });
+      if (!live) return '<span class="sub">Seed ' + B.seedOf[me] + ' · through to the next round</span>';
+      var a = live.m.a === me;
+      return live.c.name + ' vs <b>' + esc(entrantName(R, a ? live.m.b : live.m.a)) + '</b> · <b>' + fmt(a ? live.m.sa : live.m.sb, 1) + '</b> to ' + fmt(a ? live.m.sb : live.m.sa, 1) + ' ' + (live.m.lead === me ? '<span class="pill good">moving on</span>' : '<span class="pill bad">behind</span>');
+    }
+    if (R.ent.teams) {
+      var tid = R.ent.teamOf[x.id], tm = R.list.find(function (t) { return t.id === tid; });
+      return tm ? 'Team <b>' + esc(tm.name) + '</b> · ' + (tm.rank ? ordinal(tm.rank) + ' of ' + R.qualified.length : 'not ranked') : '<span class="sub">Not on a team</span>';
+    }
+    // Individual: the driver just ahead is the one to catch.
+    if (!x.rank) return '<span class="sub">Needs ' + fmt(Math.max(0, x.need - x.miles)) + ' more mi to be ranked</span>';
+    if (x.rank === 1) { var nx = R.qualified[1]; return '<span class="pill good">Leading</span>' + (nx ? ' · ' + fmt(x.score - nx.score, 1) + ' ahead of <b>' + esc(nx.name) + '</b>' : ''); }
+    var ahead = R.qualified[x.rank - 2];
+    return 'Chasing <b>' + esc(ahead.name) + '</b> (' + ordinal(ahead.rank) + ') · ' + fmt(ahead.score - x.score, 1) + ' back';
+  }
+  function viewDrivers() {
+    var people = R.indiv.slice().sort(function (a, b) { return (a.rank || 999) - (b.rank || 999) || b.miles - a.miles; });
+    var h2hTeams = (R.def.type === 'h2h' || R.def.type === 'bracket') && R.ent.teams;
+    return banner() + '<div class="fw-dgrid">' + people.map(function (x) {
+      var entrant = R.ent.teams ? R.ent.teamOf[x.id] : x.id;
+      return '<div class="fw-dcard" data-id="' + esc(x.id) + '"' + (R.ent.teams ? ' data-ind="1"' : '') + '>' +
+        '<div class="top"><div>' + (medal(x.rank, true) || (x.rank ? '<span class="rk">' + x.rank + '</span>' : '<span class="rk">–</span>')) + '</div><div style="min-width:0"><div class="nm">' + esc(x.name) + '</div>' +
+        '<div class="sub">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events ' + trendPill(x.mom) + badges(x) + '</div></div>' +
+        '<div class="sc" style="color:' + scoreColor(x.score) + '">' + fmt(x.score, 1) + '</div></div>' +
+        '<div class="opp">' + (h2hTeams ? opponentLine(x, entrant) : opponentLine(x, R.ent.teams ? entrant : x.id)) + '</div>' +
+        '<div class="cost"><div class="lbl">What\'s costing points</div>' + costLines(x, 3) + '</div></div>';
+    }).join('') + '</div>' + (people.length ? '<p class="fw-note">Click a driver for every event, their trend and admin overrides.</p>' : '<div class="fw-card"><p class="fw-empty">No driving with a driver assigned in this challenge yet. If your trucks don\'t use driver ID, switch "Score by" to Vehicle on the Scoring &amp; teams tab.</p></div>');
   }
   function leagueCurrent() {
     var cur = R.h2h.schedule.find(function (s) { return s.round.status === 'live'; });
@@ -1411,10 +1481,10 @@ window.fwChalEnsureStyle();
     if (tab === 'edit') { v.innerHTML = viewEdit(); afterEdit(); return; }
     if (tab === 'scoring') { v.innerHTML = viewScoring(); afterScoring(); return; }
     if (tab === 'past') { v.innerHTML = viewPast(); return; }
-    if (!R) { v.innerHTML = ''; return; }
+    if (!R) return;
     if (R.upcoming) { v.innerHTML = banner() + '<div class="fw-card"><h2>This challenge starts ' + niceDay(R.start) + '</h2><p class="sub">' + TYPES[R.def.type].desc + '</p></div>' + (tab === 'prizes' ? '' : ''); return; }
     if (tab === 'schedule' && !R.h2h) tab = 'standings';
-    v.innerHTML = tab === 'overrides' ? viewOverrides() : tab === 'schedule' ? viewSchedule() : tab === 'trends' ? viewTrends() : tab === 'prizes' ? viewPrizes() : tab === 'attn' ? viewAttn() : viewStandings();
+    v.innerHTML = tab === 'overrides' ? viewOverrides() : tab === 'schedule' ? viewSchedule() : tab === 'trends' ? viewTrends() : tab === 'prizes' ? viewPrizes() : tab === 'attn' ? viewAttn() : tab === 'drivers' ? viewDrivers() : viewStandings();
   }
   async function refresh(quiet) {
     if (loading) return; loading = true;
@@ -1423,11 +1493,12 @@ window.fwChalEnsureStyle();
       if (!def) { R = null; render(); return; }
       if (!pickedRules().length) { R = null; status('No rules picked yet. Open Scoring & teams and pick at least one rule.', true); if (!isDrive) { tab = 'scoring'; render(); } return; }
       if (!quiet) status('Loading…');
+      if (!isDrive) { renderPicker(); renderTabs(); }
       R = await compute(def);
       status(R.upcoming ? 'Upcoming challenge.' : 'Scored ' + R.list.length + (R.ent.teams ? ' teams' : S.settings.scoreBy === 'vehicle' ? ' vehicles' : ' drivers') + ' · updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + (S.mode === 'local' ? ' · settings saved in this browser only' : ''));
       $('fw-title').textContent = isDrive ? def.name : 'Driver Challenge';
       render();
-    } catch (e) { status(e.message, true); }
+    } catch (e) { R = null; showError('Scoring this challenge', e); }
     finally { loading = false; }
   }
   function choose(id) {
@@ -1438,9 +1509,21 @@ window.fwChalEnsureStyle();
     refresh();
   }
 
+  function showError(where, e) {
+    var msg = (e && e.message) || String(e);
+    status(where + ': ' + msg, true);
+    var v = $('fw-view');
+    if (v) v.innerHTML = '<div class="fw-card" style="border-color:var(--bad)"><h2 style="color:var(--bad)">Something went wrong ' + esc(where.toLowerCase()) + '</h2>' +
+      '<p class="sub">' + esc(msg) + '</p><p class="fw-note">Click Refresh to try again. If it keeps happening, send a screenshot of this box to randy@fleetwolf.com.</p></div>';
+    if (window.console) console.error('[Fleet Wolf Driver Challenge]', where, e);
+  }
   async function start() {
+    try { await startInner(); } catch (e) { if (!isDrive) { try { renderPicker(); renderTabs(); } catch (e2) { } } showError('Loading the add-in', e); }
+  }
+  async function startInner() {
     window.fwChalEnsureStyle();
     rawCache = {};
+    status('Starting…');
     var sess = await getSession(); window.__fwDb = sess.database || 'db';
     await loadStore();
     await loadMeta();
@@ -1468,6 +1551,7 @@ window.fwChalEnsureStyle();
     var saved = null; try { saved = localStorage.getItem('fwChalCur:' + window.__fwDb); } catch (e) { }
     var live = S.defs.filter(function (d) { return statusOf(d) === 'live'; });
     curId = S.defs.some(function (d) { return d.id === saved; }) ? saved : (live[0] || S.defs[0]).id;
+    if (!isDrive) { tab = 'drivers'; renderPicker(); renderTabs(); }
     await refresh();
   }
 
