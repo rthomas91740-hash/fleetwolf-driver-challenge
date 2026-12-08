@@ -24,10 +24,17 @@ Running log of notes from the owner, oldest first, with what happened to each.
    - Fixed 2026-12-07 (build `2026-12-07b`): the add-in now answers to any name Drive asks for, start-up errors show in the red box, and after 10 seconds with no start it says so on screen. Build tag shows in the footer. Tested on demo data with a made-up name and a mobile api; not yet confirmed on the phone.
    - **Still failing on the phone after 12-07b.** Randy remembered the same error on the Photo add-in. Its old code (repo `Photo-Add-in`) explains it: Drive runs the add-in's script *before* the page markup is attached, so any page lookup at load time throws and Drive shows "cannot be installed". Ours did that (`document.getElementById('fwChal').addEventListener(...)` at load), and it threw before the add-in ever registered.
    - Fixed in build `2026-12-07c`: nothing touches the page at load; the click handlers are attached in initialize/focus. Tested by loading the script with no page present, then attaching the page and starting it under a made-up name: no error, registered, 4 challenges listed, buttons work. **Rule for every Drive add-in: no page access at load time.**
+   - **Confirmed working on Randy's phone in Geotab Drive 2026-12-07 (build 2026-12-07c).**
+
+9. **Points back for good driving, and a golf game.** "Maybe 50 miles no bad stuff bonus, also thinking about adding a golf game... starting at 0, every bad item is 1 point and every good item -1, certain items can't reset for 3 months." Randy chose: bonus first.
+   - Built 2026-12-07 (build `2026-12-07d`), tested on demo data in every mode. Clean-driving bonus: +1 per 50 clean miles in a row (any event restarts the count), +1 per clean driving day, +1 at 3 and 5 clean days in a row (then every 5). Averaged per week, max 10, added on top of the score (so clean drivers go over 100). Teams get the average of their drivers' bonuses. Shown on driver cards, driver details, and in Drive with "More bonus in N clean miles". Settings on Scoring & teams: on/off, miles per point, weekly max. On by default.
+   - Golf: not built yet. Open questions: which items carry 3 months (suggested seatbelt, speeding 15+ over, collision) and whether birdies can cancel them (suggested no).
 
 ## Open items
 - [x] Public repo `fleetwolf-driver-challenge` created, pushed and Pages live 2026-12-07.
 - [ ] Install in a test database (fleetwolf2) and check: real rule names, events load, AddInData saves.
-- [ ] Check the Drive item shows up in Geotab Drive and finds the logged-in driver.
+- [x] Drive item loads in Geotab Drive (confirmed 2026-12-07, build 2026-12-07c).
+- [x] Drive shows the driver's own score (confirmed 2026-12-07; fleetwolf2 scores by vehicle; live "December 2026 Challenge", Individual, Dec 1–31, added for testing).
+- [x] Installed in fleetwolf2 and working (MyGeotab page name there is `fleet_wolf_driver_challenge`).
 - [ ] Decide price as an add-on per vehicle.
 - [ ] Later ideas: French, weekly email to managers with the prize race, playoffs after a league season, driver-picked team names, push notification when a matchup flips.

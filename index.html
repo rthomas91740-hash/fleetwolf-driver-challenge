@@ -33,7 +33,7 @@
   <footer class="fw-sig">
     <div>
       <p class="fw-sig-name">Designed by Randy · Fleet Wolf</p>
-      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07c</span></p>
+      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07d</span></p>
     </div>
     <div class="fw-sig-links">
       <a href="mailto:randy@fleetwolf.com">randy@fleetwolf.com</a>
@@ -341,6 +341,7 @@ window.fwChalEnsureStyle();
   function defaultSettings() {
     return {
       version: 2, overrideWho: 'admins', rules: [], penalty: 20, minMilesWeek: 50, scoreBy: 'driver', names: 'full', screenNames: 'initials',
+      bonusOn: true, bonusMiles: 50, bonusCapWeek: 10, // clean-driving bonus points
       teams: [] // [{id, name, members:[driver or vehicle ids]}]
     };
   }
@@ -478,24 +479,61 @@ window.fwChalEnsureStyle();
     return { teams: true, teamOf: tm.teamOf, key: function (rec) { var k = keyOf(rec); return (k && tm.teamOf[k]) || null; }, name: function (id) { return tm.tname[id] || id; } };
   }
 
+  // Clean-driving bonus for one driver or vehicle: +1 per stretch of clean miles in a row (an event
+  // starts the count over), +1 per clean driving day, +1 at 3 and 5 clean driving days in a row
+  // (then every 5 more). Averaged per week and capped, so scores stay comparable however long the challenge runs.
+  function bonusFor(trips, evs, days) {
+    var o = { pts: 0, raw: 0, stretch: 0, cleanDays: 0, streak: 0, cap: 0, run: 0, per: 0 };
+    if (!S.settings.bonusOn) return o;
+    var per = o.per = Math.max(1, +S.settings.bonusMiles || 50);
+    var times = evs.map(function (e) { return new Date(e.activeFrom).getTime(); }).sort(function (a, b) { return a - b; });
+    var bad = {}; times.forEach(function (t) { bad[ymd(new Date(t))] = 1; });
+    var dayMiles = {}, run = 0, j = 0;
+    trips.slice().sort(function (a, b) { return new Date(a.start) - new Date(b.start); }).forEach(function (t) {
+      var st = new Date(t.start || t.stop).getTime(), en = new Date(t.stop || t.start).getTime(), mi = (t.distance || 0) * KM_TO_MI;
+      while (j < times.length && times[j] < st) { run = 0; j++; }
+      var dirty = false; while (j < times.length && times[j] <= en) { dirty = true; j++; }
+      if (dirty) run = 0; else { run += mi; while (run >= per) { o.stretch++; run -= per; } }
+      var d = ymd(new Date(st)); dayMiles[d] = (dayMiles[d] || 0) + mi;
+    });
+    if (j < times.length) run = 0;
+    o.run = run;
+    var streak = 0;
+    Object.keys(dayMiles).sort().forEach(function (d) {
+      if (dayMiles[d] < 1) return;
+      if (bad[d]) { streak = 0; return; }
+      o.cleanDays++; streak++;
+      if (streak === 3 || streak === 5 || (streak > 5 && streak % 5 === 0)) o.streak++;
+    });
+    o.raw = o.stretch + o.cleanDays + o.streak;
+    o.weeks = Math.max(1, days / 7);
+    o.cap = Math.max(1, +S.settings.bonusCapWeek || 10);
+    o.pts = Math.min(o.cap, Math.round(o.raw / o.weeks * 10) / 10);
+    return o;
+  }
+
   // Score everyone between from and to. Everyone starts at 100; each rule loses
   // (events per 100 mi x penalty) from its own 100, weighted by the rule's share.
   function score(raw, from, to, keyFn, nameFn) {
     var people = {}, now = Date.now();
     var days = Math.max(1, (Math.min(to.getTime(), now) - from.getTime()) / DAY);
     var need = S.settings.minMilesWeek * days / 7;
+    var indT = {}, indE = {};
     function p(k) { return people[k] || (people[k] = { id: k, miles: 0, counts: {}, events: [], mem: {} }); }
     raw.trips.forEach(function (t) {
       var at = new Date(t.start || t.stop); if (at < from || at >= to) return;
+      var ik = keyOf(t); if (ik) (indT[ik] = indT[ik] || []).push(t);
       var k = keyFn(t); if (!k) return; var x = p(k); x.miles += (t.distance || 0) * KM_TO_MI;
-      var ik = keyOf(t); if (ik) x.mem[ik] = 1;
+      if (ik) x.mem[ik] = 1;
     });
     raw.events.forEach(function (e) {
       if (EXCL[e.id]) return;
       var at = new Date(e.activeFrom); if (at < from || at >= to) return;
+      var ik = keyOf(e); if (ik) (indE[ik] = indE[ik] || []).push(e);
       var k = keyFn(e); if (!k) return; var x = p(k);
       x.counts[e.__rule] = (x.counts[e.__rule] || 0) + 1; x.events.push(e);
     });
+    var indB = {}; Object.keys(indT).forEach(function (ik) { indB[ik] = bonusFor(indT[ik], indE[ik] || [], days); });
     var list = Object.keys(people).map(function (k) {
       var x = people[k], lost = 0;
       x.name = nameFn(k);
@@ -507,7 +545,14 @@ window.fwChalEnsureStyle();
       });
       x.need = need;
       x.qualified = x.miles >= need && x.miles > 0;
-      x.score = x.qualified ? Math.round((100 - lost) * 10) / 10 : null;
+      // Bonus: the driver's own, or a team's average over its members (so big teams don't run away with it).
+      var mk = Object.keys(x.mem);
+      if (mk.length === 1 && mk[0] === k) x.bonusInfo = indB[k] || bonusFor([], [], days);
+      else if (mk.length) { var sum = 0; mk.forEach(function (m) { sum += (indB[m] || { pts: 0 }).pts; }); x.bonusInfo = { pts: Math.round(sum / mk.length * 10) / 10, team: true }; }
+      else x.bonusInfo = { pts: 0 };
+      x.bonus = x.qualified ? x.bonusInfo.pts : 0;
+      x.base = x.qualified ? Math.round((100 - lost) * 10) / 10 : null;
+      x.score = x.qualified ? Math.round((100 - lost + x.bonus) * 10) / 10 : null;
       x.rate = x.miles > 0 ? x.events.length / (x.miles / 100) : 0;
       x.focus = x.byRule.slice().sort(function (a, b) { return b.lost - a.lost; })[0];
       if (x.focus && x.focus.lost <= 0) x.focus = null;
@@ -526,7 +571,7 @@ window.fwChalEnsureStyle();
     (def.adjustments || []).forEach(function (a) {
       if ((a.round == null ? null : +a.round) !== roundIdx) return;
       var x = list.find(function (p) { return p.id === a.who; }); if (!x || x.score == null) return;
-      x.score = Math.max(0, Math.min(100, Math.round((x.score + (+a.points || 0)) * 10) / 10));
+      x.score = Math.max(0, Math.round((x.score + (+a.points || 0)) * 10) / 10);
       x.adj = Math.round(((x.adj || 0) + (+a.points || 0)) * 10) / 10;
     });
     list.sort(function (a, b) { return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || b.miles - a.miles; });
@@ -604,6 +649,7 @@ window.fwChalEnsureStyle();
         x.series = roundScores.map(function (m, k) { return rounds[k].status === 'next' ? undefined : (m[x.id] && m[x.id].qualified ? m[x.id].score : null); }).filter(function (v) { return v !== undefined; });
         x.badges = [];
         if (x.qualified && x.events.length === 0) x.badges.push(['good', 'Clean sheet']);
+        if (x.bonus > 0) x.badges.push(['info', '+' + fmt(x.bonus, 1) + ' bonus']);
         if (x.adj) x.badges.push(['warn', 'Adjusted ' + (x.adj > 0 ? '+' : '') + fmt(x.adj, 1)]);
       });
       var best = list.filter(function (x) { return x.qualified && x.delta != null && x.delta >= 3; }).sort(function (a, b) { return b.delta - a.delta; })[0];
@@ -814,16 +860,37 @@ window.fwChalEnsureStyle();
     return '<h2 style="margin-top:16px">What\'s causing the score</h2>' + x.byRule.slice().sort(function (a, b) { return b.lost - a.lost; }).map(function (r) {
       return '<div class="fw-rule-row"><div>' + esc(r.name) + ' <span class="pill mute">' + r.weight + '%</span></div><div class="fw-meter"><i style="width:' + r.score + '%;background:' + scoreColor(r.score) + '"></i></div>' +
         '<div style="text-align:right;white-space:nowrap">' + r.count + ' ev · <b style="color:' + (r.lost > 0.05 ? 'var(--bad)' : 'var(--good)') + '">' + (r.lost > 0.05 ? '−' + fmt(r.lost, 1) : '0') + '</b></div></div>';
-    }).join('') + '<p class="fw-note">Red number = points that rule is costing. Bar = that rule\'s own score out of 100.</p>';
+    }).join('') + (S.settings.bonusOn && x.qualified ? '<div class="fw-rule-row"><div>Clean-driving bonus</div><div class="sub">' + esc(bonusText(x)) + '</div><div style="text-align:right"><b style="color:var(--good)">+' + fmt(x.bonus, 1) + '</b></div></div>' +
+      (nextBonus(x) ? '<p class="fw-note" style="color:var(--good)">' + esc(nextBonus(x)) + '</p>' : '') : '') +
+      '<p class="fw-note">Red number = points that rule is costing. Bar = that rule\'s own score out of 100. Green = bonus points earned back for clean driving.</p>';
+  }
+  // Clean-driving bonus, in words.
+  function bonusText(x) {
+    var b = x.bonusInfo; if (!b || !S.settings.bonusOn) return '';
+    if (b.team) return 'Team average of its drivers\' bonuses';
+    var parts = [];
+    if (b.stretch) parts.push(b.stretch + ' × ' + b.per + ' clean mi');
+    if (b.cleanDays) parts.push(b.cleanDays + ' clean day' + (b.cleanDays === 1 ? '' : 's'));
+    if (b.streak) parts.push(b.streak + ' streak bonus' + (b.streak === 1 ? '' : 'es'));
+    return (parts.join(' · ') || 'None yet') + (b.weeks > 1.05 && b.raw ? ' · ' + fmt(b.raw) + ' pts over ' + fmt(b.weeks, 1) + ' weeks' : '') + (b.raw / b.weeks > b.cap ? ' (max ' + b.cap + ' a week)' : '');
+  }
+  function nextBonus(x) {
+    var b = x.bonusInfo; if (!b || b.team || !S.settings.bonusOn || !b.per) return '';
+    if (b.raw / b.weeks >= b.cap) return 'Bonus maxed out for now. Keep it clean to hold it.';
+    return 'More bonus in ' + fmt(Math.max(1, b.per - b.run)) + ' clean miles.';
+  }
+  function bonusLine(x) {
+    if (!S.settings.bonusOn || !x.qualified) return '';
+    return '<div class="fw-cost ok"><span>Clean-driving bonus <span class="sub">' + esc(bonusText(x)) + '</span></span><span></span><b style="color:var(--good)">+' + fmt(x.bonus, 1) + '</b></div>';
   }
   // Points lost by rule, biggest first, as small lines for a card.
   function costLines(x, n) {
     var hit = x.byRule.filter(function (r) { return r.lost > 0.05; }).sort(function (a, b) { return b.lost - a.lost; });
-    if (!hit.length) return '<div class="fw-cost ok">Nothing is costing points. Clean so far.</div>';
+    if (!hit.length) return '<div class="fw-cost ok">Nothing is costing points. Clean so far.</div>' + bonusLine(x);
     var max = hit[0].lost;
     return hit.slice(0, n || 3).map(function (r) {
       return '<div class="fw-cost"><span>' + esc(r.name) + ' <span class="sub">' + r.count + ' ev</span></span><span class="fw-meter" style="min-width:0"><i style="width:' + Math.max(6, r.lost / max * 100) + '%;background:var(--bad)"></i></span><b>−' + fmt(r.lost, 1) + '</b></div>';
-    }).join('') + (hit.length > (n || 3) ? '<div class="sub" style="font-size:11px">+' + (hit.length - (n || 3)) + ' more</div>' : '');
+    }).join('') + (hit.length > (n || 3) ? '<div class="sub" style="font-size:11px">+' + (hit.length - (n || 3)) + ' more</div>' : '') + bonusLine(x);
   }
   function eventsTable(list, removable) {
     if (!list.length) return '<p class="fw-empty">No events.</p>';
@@ -932,7 +999,7 @@ window.fwChalEnsureStyle();
       '<p class="fw-note">Seeds come from the scores just before the bracket started. Each round, the higher score moves on; a tie goes to the better seed.</p>';
     return banner() + kpis + podium(R.list, S.settings.names, null, true) +
       '<div class="fw-card"><h2>' + (R.ent.teams ? 'Team standings' : 'Standings') + '</h2>' + boardTable(R.list, S.settings.names, null, { click: true }) +
-      '<p class="fw-note">Score starts at 100. Each rule loses points by how often it happens per 100 miles, weighted by its share. "Change" compares with the period just before the challenge. Trend line = each round\'s score. Click a row for details.</p></div>' +
+      '<p class="fw-note">Score starts at 100. Each rule loses points by how often it happens per 100 miles, weighted by its share. ' + (S.settings.bonusOn ? 'Clean driving earns points back: +1 per ' + S.settings.bonusMiles + ' clean miles in a row, +1 per clean day, +1 at 3 and 5 clean days in a row, averaged per week (up to ' + S.settings.bonusCapWeek + '), so scores can top 100. ' : '') + '"Change" compares with the period just before the challenge. Trend line = each round\'s score. Click a row for details.</p></div>' +
       (R.ent.teams ? '<div class="fw-card"><h2>Drivers on teams</h2>' + boardTable(R.indiv, S.settings.names, null, { click: true, ind: true }) + '</div>' : '');
   }
   // Who each driver is up against right now.
@@ -1178,6 +1245,11 @@ window.fwChalEnsureStyle();
       '<label>Score by<select id="s-by"><option value="driver">Driver (needs driver ID)</option><option value="vehicle">Vehicle</option></select></label>' +
       '<label>Points per event / 100 mi<input type="number" id="s-pen" min="1" max="100" value="' + s.penalty + '"></label>' +
       '<label>Miles per week to be ranked<input type="number" id="s-min" min="0" value="' + s.minMilesWeek + '"></label></div>' +
+      '<h2 style="margin-top:18px">Clean-driving bonus</h2><div class="fw-bar">' +
+      '<label>Bonus points<select id="s-bon"><option value="1">On</option><option value="0">Off</option></select></label>' +
+      '<label>Clean miles in a row per point<input type="number" id="s-bmi" min="5" value="' + (s.bonusMiles || 50) + '"></label>' +
+      '<label>Most bonus points (weekly average)<input type="number" id="s-bcap" min="1" value="' + (s.bonusCapWeek || 10) + '"></label></div>' +
+      '<p class="fw-note">+1 per clean stretch (any event starts it over), +1 per clean driving day, +1 at 3 and 5 clean days in a row. Averaged per week and added on top of the score, so a clean driver can go over 100.</p>' +
       '<h2 style="margin-top:18px">Names</h2><div class="fw-bar">' +
       '<label>Leaderboards (MyGeotab + Drive)<select id="s-names"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous (Driver 1, 2…)</option></select></label>' +
       '<label>Big screen<select id="s-snames"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous</option></select></label></div>' +
@@ -1202,7 +1274,7 @@ window.fwChalEnsureStyle();
       }).join('') + '</div></div>' +
       '<div class="fw-bar"><button type="button" class="primary" data-act="ssave">Save scoring &amp; teams</button><span id="s-msg" class="sub"></span></div>';
   }
-  function afterScoring() { $('s-ovwho').value = S.settings.overrideWho || 'admins'; $('s-by').value = S.settings.scoreBy; $('s-names').value = S.settings.names; $('s-snames').value = S.settings.screenNames; updateTotal(); }
+  function afterScoring() { $('s-ovwho').value = S.settings.overrideWho || 'admins'; $('s-by').value = S.settings.scoreBy; $('s-names').value = S.settings.names; $('s-snames').value = S.settings.screenNames; $('s-bon').value = S.settings.bonusOn ? '1' : '0'; updateTotal(); }
   function readRuleInputs() {
     return Array.prototype.map.call(document.querySelectorAll('#s-rules input[type=checkbox]'), function (c) {
       var w = c.checked ? Math.max(0, parseInt(document.querySelector('#s-rules input[data-w="' + CSS.escape(c.dataset.rule) + '"]').value, 10) || 0) : 0;
@@ -1307,6 +1379,7 @@ window.fwChalEnsureStyle();
     return x ? '<div class="fw-card"><div class="fw-hero">' + ring(x.score) + '<div style="flex:1;min-width:220px">' +
       '<div style="font-size:18px;font-weight:650">' + (x.rank ? medal(x.rank, true) + ' You are #' + x.rank + ' of ' + R.qualified.length : 'Drive ' + fmt(Math.max(0, x.need - x.miles)) + ' more miles to get ranked') + '</div>' +
       '<div class="sub" style="margin-top:4px">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events · ' + arrow(x.delta) + ' from before</div>' +
+      (S.settings.bonusOn && x.qualified && !x.bonusInfo.team ? '<div style="margin-top:6px;color:var(--good);font-weight:600">+' + fmt(x.bonus, 1) + ' clean-driving bonus · ' + esc(nextBonus(x)) + '</div>' : '') +
       '<div style="margin-top:6px">' + badges(x) + trendPill(x.mom) + '</div></div></div></div>' : '<div class="fw-card"><p class="fw-empty">No driving found for you in this challenge yet. Make sure you are logged in as the driver on this vehicle.</p></div>';
   }
   function viewDriver() {
@@ -1654,6 +1727,7 @@ window.fwChalEnsureStyle();
         if (canOverride) s.overrideWho = $('s-ovwho').value;
         s.scoreBy = $('s-by').value; s.names = $('s-names').value; s.screenNames = $('s-snames').value;
         s.penalty = Math.max(1, +$('s-pen').value || 20); s.minMilesWeek = Math.max(0, +$('s-min').value || 0);
+        s.bonusOn = $('s-bon').value === '1'; s.bonusMiles = Math.max(5, +$('s-bmi').value || 50); s.bonusCapWeek = Math.max(1, +$('s-bcap').value || 10);
         s.rules = rules; s.teams = clone(teamDraft);
         if (byChanged) { s.teams.forEach(function (tm) { tm.members = []; }); teamDraft = null; }
         smsg.textContent = 'Saving…';
@@ -1686,7 +1760,7 @@ window.fwChalEnsureStyle();
   // ---------- MyGeotab / Geotab Drive add-in lifecycle ----------
   window.geotab = window.geotab || {};
   window.geotab.addin = window.geotab.addin || {};
-  var BUILD = '2026-12-07c';
+  var BUILD = '2026-12-07d';
   var gotInit = false;
   function detectDrive(a, state) {
     try {
