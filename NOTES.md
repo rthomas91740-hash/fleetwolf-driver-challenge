@@ -22,6 +22,8 @@ Running log of notes from the owner, oldest first, with what happened to each.
 8. **Geotab Drive (phone): "The Add-in cannot be installed. Please contact your Administrator."** Page showed, but the Challenge list stayed blank.
    - Cause (likely): Drive never started the add-in. Drive looks the add-in up by a name, and it doesn't seem to be the one MyGeotab uses (`fleetWolfDriverChallenge`).
    - Fixed 2026-12-07 (build `2026-12-07b`): the add-in now answers to any name Drive asks for, start-up errors show in the red box, and after 10 seconds with no start it says so on screen. Build tag shows in the footer. Tested on demo data with a made-up name and a mobile api; not yet confirmed on the phone.
+   - **Still failing on the phone after 12-07b.** Randy remembered the same error on the Photo add-in. Its old code (repo `Photo-Add-in`) explains it: Drive runs the add-in's script *before* the page markup is attached, so any page lookup at load time throws and Drive shows "cannot be installed". Ours did that (`document.getElementById('fwChal').addEventListener(...)` at load), and it threw before the add-in ever registered.
+   - Fixed in build `2026-12-07c`: nothing touches the page at load; the click handlers are attached in initialize/focus. Tested by loading the script with no page present, then attaching the page and starting it under a made-up name: no error, registered, 4 challenges listed, buttons work. **Rule for every Drive add-in: no page access at load time.**
 
 ## Open items
 - [x] Public repo `fleetwolf-driver-challenge` created, pushed and Pages live 2026-12-07.

@@ -33,7 +33,7 @@
   <footer class="fw-sig">
     <div>
       <p class="fw-sig-name">Designed by Randy · Fleet Wolf</p>
-      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07b</span></p>
+      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07c</span></p>
     </div>
     <div class="fw-sig-links">
       <a href="mailto:randy@fleetwolf.com">randy@fleetwolf.com</a>
@@ -272,7 +272,7 @@ window.fwChalEnsureStyle();
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- helpers ----------
-  function status(text, err) { var s = $('fw-status'); s.textContent = text || ''; s.className = 'fw-status' + (err ? ' err' : ''); }
+  function status(text, err) { var s = $('fw-status'); if (!s) return; s.textContent = text || ''; s.className = 'fw-status' + (err ? ' err' : ''); }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n, d) { return n == null || isNaN(n) ? '—' : Number(n).toLocaleString(undefined, { maximumFractionDigits: d == null ? 0 : d }); }
   function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -1556,7 +1556,15 @@ window.fwChalEnsureStyle();
   }
 
   // ---------- events ----------
+  // Geotab Drive runs this script before the add-in's page is attached, so nothing here may touch
+  // the page at load time (that throws, and Drive shows "The Add-in cannot be installed").
+  // The handlers are attached when Geotab starts or opens the add-in instead.
+  var wired = false;
+  function wire() {
+  if (wired) return true;
   var root = document.getElementById('fwChal');
+  if (!root) return false;
+  wired = true;
   root.addEventListener('click', async function (e) {
     var t = e.target;
     var tb = t.closest('#fw-tabs button');
@@ -1672,11 +1680,13 @@ window.fwChalEnsureStyle();
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { if (!$('fw-screen').hidden) closeScreen(); else $('fw-detail').hidden = true; }
   });
+  return true;
+  }
 
   // ---------- MyGeotab / Geotab Drive add-in lifecycle ----------
   window.geotab = window.geotab || {};
   window.geotab.addin = window.geotab.addin || {};
-  var BUILD = '2026-12-07b';
+  var BUILD = '2026-12-07c';
   var gotInit = false;
   function detectDrive(a, state) {
     try {
@@ -1690,13 +1700,13 @@ window.fwChalEnsureStyle();
     return {
       initialize: function (a, state, done) {
         gotInit = true;
-        try { window.fwChalEnsureStyle(); api = a; driveState = state; isDrive = detectDrive(a, state); }
+        try { window.fwChalEnsureStyle(); wire(); api = a; driveState = state; isDrive = detectDrive(a, state); }
         catch (e) { showError('Starting the add-in', e); }
         if (typeof done === 'function') done();
       },
       focus: function (a, state) {
         gotInit = true;
-        try { window.fwChalEnsureStyle(); api = a || api; driveState = state || driveState; if (!isDrive) isDrive = detectDrive(api, driveState); start(); }
+        try { window.fwChalEnsureStyle(); wire(); api = a || api; driveState = state || driveState; if (!isDrive) isDrive = detectDrive(api, driveState); start(); }
         catch (e) { showError('Opening the add-in', e); }
       },
       blur: function () { try { closeScreen(); } catch (e) { } }
