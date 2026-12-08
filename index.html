@@ -33,7 +33,7 @@
   <footer class="fw-sig">
     <div>
       <p class="fw-sig-name">Designed by Randy · Fleet Wolf</p>
-      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07e</span></p>
+      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07f</span></p>
     </div>
     <div class="fw-sig-links">
       <a href="mailto:randy@fleetwolf.com">randy@fleetwolf.com</a>
@@ -916,17 +916,18 @@ window.fwChalEnsureStyle();
   }
   // Clean-driving bonus, in words.
   function bonusText(x) {
-    var b = x.bonusInfo; if (!b || !S.settings.bonusOn) return '';
+    var b = x.bonusInfo; if (!b || (!S.settings.bonusOn && !(R && R.golf))) return '';
     if (b.team) return 'Team average of its drivers\' bonuses';
     var parts = [];
     if (b.stretch) parts.push(b.stretch + ' × ' + b.per + ' clean mi');
     if (b.cleanDays) parts.push(b.cleanDays + ' clean day' + (b.cleanDays === 1 ? '' : 's'));
     if (b.streak) parts.push(b.streak + ' streak bonus' + (b.streak === 1 ? '' : 'es'));
+    if (R && R.golf) return parts.join(' · ') || 'None yet';
     return (parts.join(' · ') || 'None yet') + (b.weeks > 1.05 && b.raw ? ' · ' + fmt(b.raw) + ' pts over ' + fmt(b.weeks, 1) + ' weeks' : '') + (b.raw / b.weeks > b.cap ? ' (max ' + b.cap + ' a week)' : '');
   }
   function nextBonus(x) {
-    var b = x.bonusInfo; if (!b || b.team || !S.settings.bonusOn || !b.per) return '';
-    if (b.raw / b.weeks >= b.cap) return 'Bonus maxed out for now. Keep it clean to hold it.';
+    var b = x.bonusInfo; if (!b || b.team || !b.per || (!S.settings.bonusOn && !(R && R.golf))) return '';
+    if (!(R && R.golf) && b.raw / b.weeks >= b.cap) return 'Bonus maxed out for now. Keep it clean to hold it.';
     return 'More bonus in ' + fmt(Math.max(1, b.per - b.run)) + ' clean miles.';
   }
   function bonusLine(x) {
@@ -997,7 +998,7 @@ window.fwChalEnsureStyle();
     var rules = Object.keys(g.byRule).sort(function (a, b) { return g.byRule[b] - g.byRule[a]; });
     return '<div class="fw-cost"><span>Strokes <span class="sub">' + (rules.length ? rules.slice(0, 3).map(function (id) { return esc(ruleNameOf(id)) + ' ' + g.byRule[id]; }).join(' · ') : 'none') + '</span></span><span></span><b style="color:var(--bad)">+' + g.strokes + '</b></div>' +
       '<div class="fw-cost ok"><span>Birdies <span class="sub">' + esc(bonusText(x)) + '</span></span><span></span><b style="color:var(--good)">−' + fmt(g.birdies) + '</b></div>' +
-      (g.locked ? '<div class="fw-cost"><span>Locked 3 months <span class="sub">until ' + golfUntil(x) + '</span></span><span></span><b style="color:var(--bad)">+' + g.locked + '</b></div>' : '');
+      (g.locked ? '<div class="fw-cost"><span>Locked 3 months <span class="sub">all clear ' + golfUntil(x) + '</span></span><span></span><b style="color:var(--bad)">+' + g.locked + '</b></div>' : '');
   }
   function golfCard(x) {
     var g = x.golf; if (!g) return '';
@@ -1007,7 +1008,7 @@ window.fwChalEnsureStyle();
       '<div class="fw-rule-row"><div>Birdies (clean driving)</div><div class="sub">' + esc(bonusText(x)) + '</div><div style="text-align:right"><b style="color:var(--good)">−' + fmt(g.birdies) + '</b></div></div>' +
       (x.adj ? '<div class="fw-rule-row"><div>Admin adjustment</div><div></div><div style="text-align:right"><b>' + (x.adj > 0 ? '−' : '+') + fmt(Math.abs(x.adj), 1) + '</b></div></div>' : '') +
       (g.locked ? '<div class="fw-rule-row"><div>Locked for 3 months</div><div class="sub">' + g.lockedEv.slice(0, 5).map(function (e) { return esc(ruleNameOf(e.__rule)) + ' ' + shortDay(new Date(e.activeFrom)); }).join(' · ') + '</div><div style="text-align:right"><b style="color:var(--bad)">+' + g.locked + '</b></div></div>' +
-        '<p class="fw-note" style="color:var(--bad)">Locked strokes stay on the card until ' + golfUntil(x) + ' and birdies can\'t cancel them' + (g.net < 0 ? ' (' + fmt(-g.net, 1) + ' birdies are going unused)' : '') + '.</p>' : '') +
+        '<p class="fw-note" style="color:var(--bad)">Each locked stroke drops off 3 months after it happened (all clear ' + golfUntil(x) + '). Birdies can\'t cancel them' + (g.net < 0 ? ' (' + fmt(-g.net, 1) + ' birdies are going unused)' : '') + '.</p>' : '') +
       (nextBonus(x) ? '<p class="fw-note" style="color:var(--good)">' + esc(nextBonus(x).replace('More bonus', 'Next birdie').replace('Bonus maxed out for now. Keep it clean to hold it.', '')) + '</p>' : '') +
       '<p class="fw-note">Par is 0. Each event +1. Birdies −1: every ' + (S.settings.bonusMiles || 50) + ' clean miles in a row, every clean day, and 3- and 5-day clean streaks. Lowest score wins.</p>';
   }
@@ -1022,7 +1023,7 @@ window.fwChalEnsureStyle();
         return '<tr' + (opts.click ? ' data-id="' + esc(x.id) + '"' : '') + (me && x.id === me ? ' class="me"' : '') + '><td class="n">' + (x.rank ? medal(x.rank, true) || x.rank : '–') + '</td>' +
           '<td>' + esc(label(x, mode, me)) + '</td><td class="n" style="color:' + parColor(g.total) + ';font-weight:700">' + toPar(g.total) + '</td>' +
           (opts.compact ? '' : '<td class="n">' + (g.strokes || 0) + '</td><td class="n" style="color:var(--good)">' + fmt(g.birdies || 0) + '</td><td class="n"' + (g.locked ? ' style="color:var(--bad)" title="Until ' + golfUntil(x) + '"' : '') + '>' + (g.locked || 0) + '</td><td class="n">' + fmt(x.miles) + '</td><td>' +
-            (x.qualified ? '' : '<span class="pill mute">under ' + fmt(x.need) + ' mi</span>') + (g.locked ? '<span class="pill bad">locked to ' + esc(shortDay(x.golf.until)) + '</span>' : '') + (x.qualified && x.events.length === 0 ? '<span class="pill good">Clean card</span>' : '') + '</td>') + '</tr>';
+            (x.qualified ? '' : '<span class="pill mute">under ' + fmt(x.need) + ' mi</span>') + (g.locked ? '<span class="pill bad">clear ' + esc(shortDay(x.golf.until)) + '</span>' : '') + (x.qualified && x.events.length === 0 ? '<span class="pill good">Clean card</span>' : '') + '</td>') + '</tr>';
       }).join('') + '</tbody></table></div>';
   }
   function podium(list, mode, me, click) {
@@ -1361,9 +1362,9 @@ window.fwChalEnsureStyle();
       '<label>Clean miles in a row per point<input type="number" id="s-bmi" min="5" value="' + (s.bonusMiles || 50) + '"></label>' +
       '<label>Most bonus points (weekly average)<input type="number" id="s-bcap" min="1" value="' + (s.bonusCapWeek || 10) + '"></label></div>' +
       '<h2 style="margin-top:18px">Golf: items locked for 3 months</h2><div class="fw-rules" id="s-sticky" style="max-height:200px;overflow:auto">' +
-      meta.rules.filter(function (r) { return r.name; }).sort(function (a, b) { return String(a.name).localeCompare(b.name); }).map(function (r) {
+      meta.rules.filter(function (r) { return r.name; }).sort(function (a, b) { var sk = stickyIds(); return (sk[b.id] ? 1 : 0) - (sk[a.id] ? 1 : 0) || String(a.name).localeCompare(b.name); }).map(function (r) {
         return '<div class="r"><input type="checkbox" data-sticky="' + esc(r.id) + '"' + (stickyIds()[r.id] ? ' checked' : '') + '><span>' + esc(r.name) + '</span></div>';
-      }).join('') + '</div><p class="fw-note">Each one stays on a driver\'s golf card for 3 months and birdies can\'t cancel it. Starts as seatbelt, speeding 15+ over and collision rules. If you don\'t see a "15+ over" speeding rule, one needs to be added in MyGeotab.</p>' +
+      }).join('') + '</div><p class="fw-note" style="margin-top:8px">Each one stays on a driver\'s golf card for 3 months and birdies can\'t cancel it. Starts as seatbelt, speeding 15+ over and collision rules. If you don\'t see a "15+ over" speeding rule, one needs to be added in MyGeotab.</p>' +
       '<p class="fw-note">+1 per clean stretch (any event starts it over), +1 per clean driving day, +1 at 3 and 5 clean days in a row. Averaged per week and added on top of the score, so a clean driver can go over 100.</p>' +
       '<h2 style="margin-top:18px">Names</h2><div class="fw-bar">' +
       '<label>Leaderboards (MyGeotab + Drive)<select id="s-names"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous (Driver 1, 2…)</option></select></label>' +
@@ -1496,7 +1497,7 @@ window.fwChalEnsureStyle();
       var g = x.golf;
       return '<div class="fw-card"><div class="fw-hero">' + golfRing(x) + '<div style="flex:1;min-width:220px">' +
         '<div style="font-size:18px;font-weight:650">' + (x.rank ? medal(x.rank, true) + ' You are #' + x.rank + ' of ' + R.qualified.length : 'Drive ' + fmt(Math.max(0, x.need - x.miles)) + ' more miles to get ranked') + '</div>' +
-        '<div class="sub" style="margin-top:4px">' + g.strokes + ' strokes · ' + fmt(g.birdies) + ' birdies' + (g.locked ? ' · ' + g.locked + ' locked until ' + golfUntil(x) : '') + ' · ' + fmt(x.miles) + ' mi</div>' +
+        '<div class="sub" style="margin-top:4px">' + g.strokes + ' strokes · ' + fmt(g.birdies) + ' birdies' + (g.locked ? ' · ' + g.locked + ' locked (all clear ' + golfUntil(x) + ')' : '') + ' · ' + fmt(x.miles) + ' mi</div>' +
         (nextBonus(x) && nextBonus(x).indexOf('More bonus') === 0 ? '<div style="margin-top:6px;color:var(--good);font-weight:600">' + esc(nextBonus(x).replace('More bonus', 'Next birdie')) + '</div>' : '') +
         '</div></div></div>';
     }
@@ -1890,7 +1891,7 @@ window.fwChalEnsureStyle();
   // ---------- MyGeotab / Geotab Drive add-in lifecycle ----------
   window.geotab = window.geotab || {};
   window.geotab.addin = window.geotab.addin || {};
-  var BUILD = '2026-12-07e';
+  var BUILD = '2026-12-07f';
   var gotInit = false;
   function detectDrive(a, state) {
     try {
