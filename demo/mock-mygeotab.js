@@ -11,7 +11,9 @@
     { id: 'RuleSeatbeltId', name: 'Seat Belt', baseType: 'Stock' },
     { id: 'RuleIdlingId', name: 'Idling', baseType: 'Stock' },
     { id: 'aCustom1', name: 'After Hours Usage', baseType: 'Custom' },
-    { id: 'aCustom2', name: 'Yard Speed Over 10 mph', baseType: 'Custom' }
+    { id: 'aCustom2', name: 'Yard Speed Over 10 mph', baseType: 'Custom' },
+    { id: 'aSpeed15', name: 'Speeding 15+ mph Over', baseType: 'Custom' },
+    { id: 'RuleAccidentId', name: 'Possible Collision', baseType: 'Stock' }
   ];
   var first = ['Casey', 'Jordan', 'Sam', 'Alex', 'Taylor', 'Morgan', 'Riley', 'Jamie', 'Drew', 'Quinn', 'Avery', 'Parker', 'Reese', 'Skyler'];
   var last = ['North', 'South', 'Rivera', 'Kim', 'Reed', 'Lane', 'Stone', 'Brooks', 'Hale', 'Cruz', 'Ford', 'Wells', 'Shaw', 'Ward'];
@@ -21,7 +23,7 @@
   var devices = users.map(function (u, i) { return { id: 'd' + i, name: 'Truck ' + String(i + 1).padStart(2, '0') }; });
   // Each driver has a "style": how many events per 100 mi per rule, and some get better or worse over time.
   var style = users.map(function (u, i) { return { risk: 0.15 + rand() * (i % 5 === 0 ? 2.2 : 0.9), trend: (rand() - 0.5) * 1.4, part: i === 13 ? 0.1 : 1 }; });
-  var mix = { RulePostedSpeedingId: 1.6, RuleHarshBrakingId: 1, RuleJackrabbitStartsId: 0.8, RuleHarshCorneringId: 0.5, RuleSeatbeltId: 0.3, RuleIdlingId: 1.2, aCustom1: 0.2, aCustom2: 0.3 };
+  var mix = { RulePostedSpeedingId: 1.6, RuleHarshBrakingId: 1, RuleJackrabbitStartsId: 0.8, RuleHarshCorneringId: 0.5, RuleSeatbeltId: 0.3, RuleIdlingId: 1.2, aCustom1: 0.2, aCustom2: 0.3, aSpeed15: 0.06, RuleAccidentId: 0.004 };
   var trips = [], events = [];
   for (var back = 75; back >= 0; back--) {
     var day = new Date(now - back * DAY); day.setHours(7, 0, 0, 0);
@@ -62,7 +64,9 @@
     { id: 'aid3', addInId: 'atVux1KFyQAqLJ7lZr-WI-A', details: { fwChallengeDef: { id: 'cLeague', type: 'h2h', who: 'individuals', name: 'Winter Safety League', start: dayStr(thisMon - 35), end: dayStr(thisMon + 20), roundDays: 7, bracketSize: 'all', entrants: [],
       prizes: [{ kind: 'place', value: 1, text: 'League champ: paid day off' }, { kind: 'weekly', text: 'Driver of the week: $25' }] } } },
     { id: 'aid4', addInId: 'atVux1KFyQAqLJ7lZr-WI-A', details: { fwChallengeDef: { id: 'cBracket', type: 'bracket', who: 'individuals', name: 'Holiday Bracket', start: dayStr(thisMon - 21), end: dayStr(thisMon + 6), roundDays: 7, bracketSize: '16', entrants: [],
-      prizes: [{ kind: 'place', value: 1, text: 'Champion: $250' }, { kind: 'place', value: 2, text: 'Runner-up: $75' }] } } }
+      prizes: [{ kind: 'place', value: 1, text: 'Champion: $250' }, { kind: 'place', value: 2, text: 'Runner-up: $75' }] } } },
+    { id: 'aid5', addInId: 'atVux1KFyQAqLJ7lZr-WI-A', details: { fwChallengeDef: { id: 'cGolf', type: 'golf', who: 'individuals', name: 'Fleet Golf Open', start: dayStr(thisMon - 14), end: dayStr(thisMon + 13), roundDays: 7, bracketSize: 'all', entrants: [],
+      prizes: [{ kind: 'place', value: 1, text: 'Green jacket + $150' }, { kind: 'place', value: 2, text: '$50 gift card' }, { kind: 'clean', text: 'Clean card: front parking spot' }] } } }
   ];
   function inRange(r, field, s) { var t = new Date(r[field]).getTime(); return (!s.fromDate || t >= Date.parse(s.fromDate)) && (!s.toDate || t < Date.parse(s.toDate)); }
   function handle(method, p) {

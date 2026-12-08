@@ -33,7 +33,7 @@
   <footer class="fw-sig">
     <div>
       <p class="fw-sig-name">Designed by Randy · Fleet Wolf</p>
-      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07d</span></p>
+      <p class="fw-sig-sub">Geotab support and custom add-ins <span style="opacity:.5">· build 2026-12-07e</span></p>
     </div>
     <div class="fw-sig-links">
       <a href="mailto:randy@fleetwolf.com">randy@fleetwolf.com</a>
@@ -236,8 +236,13 @@ window.fwChalEnsureStyle();
     individual: { label: 'Individual', desc: 'Every driver for themselves. Highest score wins.' },
     teams: { label: 'Teams', desc: 'Groups or custom teams. Team score uses all members\' miles and events.' },
     h2h: { label: 'Head-to-head league', desc: 'A weekly schedule like a season. Beat your opponent\'s score that round to win.' },
-    bracket: { label: 'Bracket', desc: 'Seeded knockout, March Madness style. Win your round to move on.' }
+    bracket: { label: 'Bracket', desc: 'Seeded knockout, March Madness style. Win your round to move on.' },
+    golf: { label: 'Golf', desc: 'Everyone starts at par (0). Each event is +1, clean driving earns birdies (−1). Lowest score wins. Seatbelt, 15+ over and collisions stay on the card for 3 months.' }
   };
+  var STICKY_DAYS = 90;
+  // Rules that stay on a golf card for 3 months, found by name unless picked on Scoring & teams.
+  var STICKY_AUTO = [/seat ?belt/i, /collision|accident|crash/i];
+  function isSpeed15(n) { return /speed/i.test(n) && /\b(1[5-9]|[2-9]\d)\b/.test(n); }
   var PRIZE_KINDS = {
     place: 'Finishing place',
     threshold: 'Score at or above',
@@ -361,7 +366,8 @@ window.fwChalEnsureStyle();
     if (type === 'teams') d.name = 'Team Challenge · ' + d.name.replace(' Challenge', '');
     if (type === 'h2h') { d.name = 'Head-to-Head League'; d.start = ymd(monday); d.end = ymd(new Date(monday.getTime() + 56 * DAY - DAY)); }
     if (type === 'bracket') { d.name = 'Bracket Challenge'; d.start = ymd(monday); d.bracketSize = '8'; d.end = ymd(new Date(monday.getTime() + 21 * DAY - DAY)); }
-    if (type === 'h2h' || type === 'individual' || type === 'teams') d.prizes = [];
+    if (type === 'golf') d.name = 'Fleet Golf · ' + d.name.replace(' Challenge', '');
+    if (type === 'h2h' || type === 'individual' || type === 'teams' || type === 'golf') d.prizes = [];
     return d;
   }
   function localKey() { return 'fwChalStore:' + (window.__fwDb || 'db'); }
@@ -460,6 +466,27 @@ window.fwChalEnsureStyle();
     return rawCache[key];
   }
 
+  function stickyIds() {
+    var ids = {};
+    if (Array.isArray(S.settings.stickyRules)) S.settings.stickyRules.forEach(function (id) { ids[id] = 1; });
+    else meta.rules.forEach(function (r) { var n = r.name || ''; if (!/near|warning/i.test(n) && (STICKY_AUTO.some(function (re) { return re.test(n); }) || isSpeed15(n))) ids[r.id] = 1; });
+    return ids;
+  }
+  async function loadSticky(stop) {
+    var ids = Object.keys(stickyIds()), from = new Date(stop.getTime() - STICKY_DAYS * DAY);
+    var key = 'sticky|' + from.getTime() + '|' + ids.join(',');
+    if (rawCache[key]) return rawCache[key];
+    var out = [];
+    for (var i = 0; i < ids.length; i++) {
+      status('Loading 3-month items (' + (i + 1) + ' of ' + ids.length + ')…');
+      var ev = await fetchRange('ExceptionEvent', { ruleSearch: { id: ids[i] } }, from, stop);
+      ev.forEach(function (e) { e.__rule = ids[i]; });
+      out = out.concat(ev);
+    }
+    rawCache[key] = out;
+    return out;
+  }
+
   // ---------- scoring ----------
   function keyOf(rec) {
     if (S.settings.scoreBy === 'vehicle') return rec.device && rec.device.id;
@@ -484,7 +511,6 @@ window.fwChalEnsureStyle();
   // (then every 5 more). Averaged per week and capped, so scores stay comparable however long the challenge runs.
   function bonusFor(trips, evs, days) {
     var o = { pts: 0, raw: 0, stretch: 0, cleanDays: 0, streak: 0, cap: 0, run: 0, per: 0 };
-    if (!S.settings.bonusOn) return o;
     var per = o.per = Math.max(1, +S.settings.bonusMiles || 50);
     var times = evs.map(function (e) { return new Date(e.activeFrom).getTime(); }).sort(function (a, b) { return a - b; });
     var bad = {}; times.forEach(function (t) { bad[ymd(new Date(t))] = 1; });
@@ -508,7 +534,7 @@ window.fwChalEnsureStyle();
     o.raw = o.stretch + o.cleanDays + o.streak;
     o.weeks = Math.max(1, days / 7);
     o.cap = Math.max(1, +S.settings.bonusCapWeek || 10);
-    o.pts = Math.min(o.cap, Math.round(o.raw / o.weeks * 10) / 10);
+    o.pts = S.settings.bonusOn ? Math.min(o.cap, Math.round(o.raw / o.weeks * 10) / 10) : 0;
     return o;
   }
 
@@ -687,6 +713,27 @@ window.fwChalEnsureStyle();
       out.notEnough = true; out.order = []; out.prizes = [];
       return out;
     }
+    if (def.type === 'golf') {
+      var sticky = await loadSticky(stop), sids = stickyIds();
+      out.sticky = sticky;
+      cur.forEach(function (x) {
+        var reg = x.events.filter(function (e) { return !sids[e.__rule]; });
+        var mine = sticky.filter(function (e) { return !EXCL[e.id] && keyOf(e) === x.id; }).sort(function (a, b) { return new Date(b.activeFrom) - new Date(a.activeFrom); });
+        var bi = x.bonusInfo || {}, bird = bi.team ? 0 : (bi.raw || 0);
+        var net = reg.length - bird - (x.adj || 0), locked = mine.length;
+        var byRule = {}; reg.forEach(function (e) { byRule[e.__rule] = (byRule[e.__rule] || 0) + 1; });
+        x.badges = x.badges.filter(function (b) { return !/ bonus$/.test(b[1]); });
+        if (locked) x.badges.push(['bad', locked + ' locked']);
+        x.golf = { strokes: reg.length, birdies: bird, locked: locked, lockedEv: mine, net: net, total: Math.round((locked ? locked + Math.max(0, net) : net) * 10) / 10, byRule: byRule,
+          until: locked ? new Date(new Date(mine[0].activeFrom).getTime() + STICKY_DAYS * DAY) : null };
+      });
+      cur.sort(function (a, b) { return (a.qualified ? 0 : 1) - (b.qualified ? 0 : 1) || a.golf.total - b.golf.total || b.miles - a.miles; });
+      var gr = 0; cur.forEach(function (x) { x.rank = x.qualified ? ++gr : null; });
+      out.golf = true; out.list = cur; out.indiv = cur;
+      out.qualified = cur.filter(function (x) { return x.qualified; });
+      out.avg = null;
+      out.golfAvg = out.qualified.length ? out.qualified.reduce(function (s, x) { return s + x.golf.total; }, 0) / out.qualified.length : null;
+    }
     var curBy = byId(cur);
     if (def.type === 'h2h') out.h2h = computeH2H(def, out, curBy);
     if (def.type === 'bracket') out.bracket = computeBracket(def, out);
@@ -772,8 +819,11 @@ window.fwChalEnsureStyle();
       if (B.champion) list = [B.champion, B.runnerUp].concat(list.filter(function (id) { return id !== B.champion && id !== B.runnerUp; }));
       return list.map(function (id) { var c = curBy[id]; return { id: id, name: entrantName(out, id), val: c ? c.score : null, txt: B.eliminated[id] ? 'out in ' + out.bracket.cols[B.eliminated[id] - 1].name : (B.champion === id ? 'champion' : 'still in'), mom: c ? c.mom : null }; });
     }
+    if (out.golf) return out.qualified.map(function (x) { return { id: x.id, name: x.name, val: x.golf.total, txt: toPar(x.golf.total), mom: x.mom }; });
     return out.qualified.map(function (x) { return { id: x.id, name: x.name, val: x.score, txt: fmt(x.score, 1), mom: x.mom }; });
   }
+  function toPar(n) { if (n == null) return '—'; n = Math.round(n * 10) / 10; return n === 0 ? 'E' : n > 0 ? '+' + fmt(n, 1) : '−' + fmt(-n, 1); }
+  function parColor(n) { return n == null ? 'var(--silver)' : n < 0 ? 'var(--good)' : n === 0 ? 'var(--blue)' : n <= 5 ? 'var(--warn)' : 'var(--bad)'; }
 
   function computePrizes(def, out) {
     return def.prizes.map(function (pz) {
@@ -787,7 +837,7 @@ window.fwChalEnsureStyle();
           var h = o[N - 1];
           P.leaders = [{ id: h.id, name: h.name, txt: h.txt, mom: h.mom }];
           P.chasers = o.slice(N, N + 2).map(function (c) {
-            var gap = !out.h2h && !out.bracket && h.val != null && c.val != null ? fmt(h.val - c.val, 1) + ' back' : c.txt;
+            var gap = out.golf && h.val != null && c.val != null ? fmt(c.val - h.val, 1) + ' strokes back' : !out.h2h && !out.bracket && h.val != null && c.val != null ? fmt(h.val - c.val, 1) + ' back' : c.txt;
             return { id: c.id, name: c.name, txt: gap, mom: c.mom };
           });
         }
@@ -853,7 +903,7 @@ window.fwChalEnsureStyle();
     return '<div class="fw-ring" style="--v:' + (s || 0) + ';--c:' + scoreColor(s) + '"><div><div><b>' + (s == null ? '—' : fmt(s, 0)) + '</b><span>' + (word || 'score') + '</span></div></div></div>';
   }
   function focusHtml(x) {
-    return x.focus ? '<div class="fw-focus"><b>Focus: ' + esc(x.focus.name) + '</b><div style="font-size:13px;margin-top:2px">' + esc(tipFor(x.focus.name)) + ' Fixing this one is worth up to ' + fmt(x.focus.lost, 1) + ' points.</div></div>' :
+    return x.focus ? '<div class="fw-focus"><b>Focus: ' + esc(x.focus.name) + '</b><div style="font-size:13px;margin-top:2px">' + esc(tipFor(x.focus.name)) + (R && R.golf ? ' That is ' + x.focus.count + ' stroke' + (x.focus.count === 1 ? '' : 's') + ' on your card so far.' : ' Fixing this one is worth up to ' + fmt(x.focus.lost, 1) + ' points.') + '</div></div>' :
       '<div class="fw-focus" style="border-color:var(--good)"><b style="color:var(--good)">Clean driving so far.</b><div style="font-size:13px">Keep it up.</div></div>';
   }
   function ruleBars(x) {
@@ -936,6 +986,45 @@ window.fwChalEnsureStyle();
       '<p class="fw-note">Removing an event takes it out of every challenge. Everything here is logged with who did it and when (Overrides tab).</p></div>';
   }
   function badges(x) { return x.badges.map(function (b) { return '<span class="pill ' + b[0] + '">' + b[1] + '</span>'; }).join(''); }
+  // ---------- golf pieces ----------
+  function golfRing(x, word) {
+    var t = x && x.golf ? x.golf.total : null;
+    return '<div class="fw-ring" style="--v:100;--c:' + parColor(t) + '"><div><div><b>' + toPar(t) + '</b><span>' + (word || 'to par') + '</span></div></div></div>';
+  }
+  function golfUntil(x) { return x.golf.until ? x.golf.until.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+  function golfLines(x) {
+    var g = x.golf; if (!g) return '';
+    var rules = Object.keys(g.byRule).sort(function (a, b) { return g.byRule[b] - g.byRule[a]; });
+    return '<div class="fw-cost"><span>Strokes <span class="sub">' + (rules.length ? rules.slice(0, 3).map(function (id) { return esc(ruleNameOf(id)) + ' ' + g.byRule[id]; }).join(' · ') : 'none') + '</span></span><span></span><b style="color:var(--bad)">+' + g.strokes + '</b></div>' +
+      '<div class="fw-cost ok"><span>Birdies <span class="sub">' + esc(bonusText(x)) + '</span></span><span></span><b style="color:var(--good)">−' + fmt(g.birdies) + '</b></div>' +
+      (g.locked ? '<div class="fw-cost"><span>Locked 3 months <span class="sub">until ' + golfUntil(x) + '</span></span><span></span><b style="color:var(--bad)">+' + g.locked + '</b></div>' : '');
+  }
+  function golfCard(x) {
+    var g = x.golf; if (!g) return '';
+    var rn = Object.keys(g.byRule).sort(function (a, b) { return g.byRule[b] - g.byRule[a]; });
+    return '<h2 style="margin-top:16px">Your card</h2>' +
+      rn.map(function (id) { return '<div class="fw-rule-row"><div>' + esc(ruleNameOf(id)) + '</div><div class="sub">' + g.byRule[id] + ' event' + (g.byRule[id] === 1 ? '' : 's') + '</div><div style="text-align:right"><b style="color:var(--bad)">+' + g.byRule[id] + '</b></div></div>'; }).join('') +
+      '<div class="fw-rule-row"><div>Birdies (clean driving)</div><div class="sub">' + esc(bonusText(x)) + '</div><div style="text-align:right"><b style="color:var(--good)">−' + fmt(g.birdies) + '</b></div></div>' +
+      (x.adj ? '<div class="fw-rule-row"><div>Admin adjustment</div><div></div><div style="text-align:right"><b>' + (x.adj > 0 ? '−' : '+') + fmt(Math.abs(x.adj), 1) + '</b></div></div>' : '') +
+      (g.locked ? '<div class="fw-rule-row"><div>Locked for 3 months</div><div class="sub">' + g.lockedEv.slice(0, 5).map(function (e) { return esc(ruleNameOf(e.__rule)) + ' ' + shortDay(new Date(e.activeFrom)); }).join(' · ') + '</div><div style="text-align:right"><b style="color:var(--bad)">+' + g.locked + '</b></div></div>' +
+        '<p class="fw-note" style="color:var(--bad)">Locked strokes stay on the card until ' + golfUntil(x) + ' and birdies can\'t cancel them' + (g.net < 0 ? ' (' + fmt(-g.net, 1) + ' birdies are going unused)' : '') + '.</p>' : '') +
+      (nextBonus(x) ? '<p class="fw-note" style="color:var(--good)">' + esc(nextBonus(x).replace('More bonus', 'Next birdie').replace('Bonus maxed out for now. Keep it clean to hold it.', '')) + '</p>' : '') +
+      '<p class="fw-note">Par is 0. Each event +1. Birdies −1: every ' + (S.settings.bonusMiles || 50) + ' clean miles in a row, every clean day, and 3- and 5-day clean streaks. Lowest score wins.</p>';
+  }
+  function golfTable(rows, mode, me, opts) {
+    opts = opts || {};
+    if (!rows.length) return '<p class="fw-empty">No driving in this challenge yet.</p>';
+    var who = S.settings.scoreBy === 'vehicle' ? 'Vehicle' : 'Driver';
+    return '<div class="fw-scroll"><table class="fw"><thead><tr><th class="n">Pos</th><th>' + who + '</th><th class="n">To par</th>' +
+      (opts.compact ? '' : '<th class="n">Strokes</th><th class="n">Birdies</th><th class="n">Locked</th><th class="n">Miles</th><th>Badges</th>') + '</tr></thead><tbody>' +
+      rows.map(function (x) {
+        var g = x.golf || {};
+        return '<tr' + (opts.click ? ' data-id="' + esc(x.id) + '"' : '') + (me && x.id === me ? ' class="me"' : '') + '><td class="n">' + (x.rank ? medal(x.rank, true) || x.rank : '–') + '</td>' +
+          '<td>' + esc(label(x, mode, me)) + '</td><td class="n" style="color:' + parColor(g.total) + ';font-weight:700">' + toPar(g.total) + '</td>' +
+          (opts.compact ? '' : '<td class="n">' + (g.strokes || 0) + '</td><td class="n" style="color:var(--good)">' + fmt(g.birdies || 0) + '</td><td class="n"' + (g.locked ? ' style="color:var(--bad)" title="Until ' + golfUntil(x) + '"' : '') + '>' + (g.locked || 0) + '</td><td class="n">' + fmt(x.miles) + '</td><td>' +
+            (x.qualified ? '' : '<span class="pill mute">under ' + fmt(x.need) + ' mi</span>') + (g.locked ? '<span class="pill bad">locked to ' + esc(shortDay(x.golf.until)) + '</span>' : '') + (x.qualified && x.events.length === 0 ? '<span class="pill good">Clean card</span>' : '') + '</td>') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
   function podium(list, mode, me, click) {
     var top = list.filter(function (x) { return x.qualified; }).slice(0, 3);
     if (!top.length) return '';
@@ -943,12 +1032,13 @@ window.fwChalEnsureStyle();
     return '<div class="fw-podium">' + order.map(function (x) {
       if (!x) return '<div></div>';
       return '<div class="fw-step p' + x.rank + '"' + (click ? ' data-id="' + esc(x.id) + '"' : '') + '>' + medal(x.rank) +
-        '<div class="nm">' + esc(label(x, mode, me)) + '</div><div class="sc" style="color:' + scoreColor(x.score) + '">' + fmt(x.score, 1) + '</div>' +
+        '<div class="nm">' + esc(label(x, mode, me)) + '</div>' + (R.golf ? '<div class="sc" style="color:' + parColor(x.golf.total) + '">' + toPar(x.golf.total) + '</div>' : '<div class="sc" style="color:' + scoreColor(x.score) + '">' + fmt(x.score, 1) + '</div>') +
         '<div class="mi">' + fmt(x.miles) + ' mi · ' + x.events.length + ' event' + (x.events.length === 1 ? '' : 's') + (x.members && R.ent.teams ? ' · ' + x.members + ' drivers' : '') + '</div></div>';
     }).join('') + '</div>';
   }
   function boardTable(rows, mode, me, opts) {
     opts = opts || {};
+    if (R && R.golf) return golfTable(rows, mode, me, opts);
     if (!rows.length) return '<p class="fw-empty">No driving in this challenge yet.</p>';
     var who = R.ent.teams && !opts.ind ? 'Team' : S.settings.scoreBy === 'vehicle' ? 'Vehicle' : 'Driver';
     return '<div class="fw-scroll"><table class="fw"><thead><tr><th class="n">#</th><th>' + who + '</th><th class="n">Score</th><th></th>' +
@@ -966,9 +1056,10 @@ window.fwChalEnsureStyle();
 
   // ---------- manager views ----------
   function tabsFor(def) {
-    var t = [['drivers', 'Drivers'], ['standings', def.type === 'h2h' ? 'League table' : def.type === 'bracket' ? 'Bracket' : 'Standings']];
+    var t = [['drivers', 'Drivers'], ['standings', def.type === 'h2h' ? 'League table' : def.type === 'bracket' ? 'Bracket' : def.type === 'golf' ? 'Leaderboard' : 'Standings']];
     if (def.type === 'h2h') t.push(['schedule', 'Schedule']);
-    t.push(['trends', 'Trends'], ['prizes', 'Prizes'], ['attn', 'Needs attention'], ['past', 'Past results'], ['overrides', 'Overrides'], ['edit', 'Challenge settings'], ['scoring', 'Scoring & teams']);
+    if (def.type !== 'golf') t.push(['trends', 'Trends']);
+    t.push(['prizes', 'Prizes'], ['attn', 'Needs attention'], ['past', 'Past results'], ['overrides', 'Overrides'], ['edit', 'Challenge settings'], ['scoring', 'Scoring & teams']);
     return t;
   }
   function renderTabs() {
@@ -995,6 +1086,18 @@ window.fwChalEnsureStyle();
       '<div class="fw-kpi"><b>' + fmt(R.totalMiles ? R.totalEvents / (R.totalMiles / 100) : 0, 2) + '</b><span>Events per 100 mi</span></div></div>';
     if (d.type === 'h2h') return banner() + kpis + leagueCurrent() + '<div class="fw-card"><h2>League table</h2>' + leagueTable(R.h2h.table, S.settings.names, null, true) +
       '<p class="fw-note">Each round, the higher score wins the matchup. A driver who doesn\'t drive enough that round to get a score loses it. Only finished rounds count in the table.</p></div>';
+    if (R.golf) {
+      var tb = 0, tl = 0; R.list.forEach(function (x) { tb += x.golf.birdies; tl += x.golf.locked; });
+      return banner() + '<div class="fw-kpis">' +
+        '<div class="fw-kpi"><b style="color:' + parColor(R.golfAvg) + '">' + toPar(R.golfAvg) + '</b><span>Field average</span></div>' +
+        '<div class="fw-kpi"><b>' + R.qualified.length + '</b><span>Ranked ' + (S.settings.scoreBy === 'vehicle' ? 'vehicles' : 'drivers') + '</span></div>' +
+        '<div class="fw-kpi"><b>' + fmt(R.totalMiles) + '</b><span>Miles driven</span></div>' +
+        '<div class="fw-kpi"><b style="color:var(--good)">' + fmt(tb) + '</b><span>Birdies</span></div>' +
+        '<div class="fw-kpi"><b style="color:var(--bad)">' + fmt(tl) + '</b><span>Locked strokes</span></div></div>' +
+        podium(R.list, S.settings.names, null, true) + '<div class="fw-card"><h2>Leaderboard</h2>' + golfTable(R.list, S.settings.names, null, { click: true }) +
+        '<p class="fw-note">Par is 0 and lowest wins. Each event in this challenge is +1 stroke. Birdies (−1) come from clean driving: every ' + (S.settings.bonusMiles || 50) + ' clean miles in a row, every clean day, and 3- and 5-day clean streaks. ' +
+        'Seatbelt, speeding 15+ over and collisions are locked: each one stays on the card for 3 months (even from before the challenge) and birdies can\'t cancel it. Click a row for the driver\'s card.</p></div>';
+    }
     if (d.type === 'bracket') return banner() + bracketHtml(S.settings.names, null, true) +
       '<p class="fw-note">Seeds come from the scores just before the bracket started. Each round, the higher score moves on; a tie goes to the better seed.</p>';
     return banner() + kpis + podium(R.list, S.settings.names, null, true) +
@@ -1030,6 +1133,13 @@ window.fwChalEnsureStyle();
       var tid = R.ent.teamOf[x.id], tm = R.list.find(function (t) { return t.id === tid; });
       return tm ? 'Team <b>' + esc(tm.name) + '</b> · ' + (tm.rank ? ordinal(tm.rank) + ' of ' + R.qualified.length : 'not ranked') : '<span class="sub">Not on a team</span>';
     }
+    if (R.golf) {
+      if (!x.rank) return '<span class="sub">Needs ' + fmt(Math.max(0, x.need - x.miles)) + ' more mi to be ranked</span>';
+      if (x.rank === 1) { var g2 = R.qualified[1]; return '<span class="pill good">Leading</span>' + (g2 ? ' · ' + fmt(g2.golf.total - x.golf.total, 1) + ' strokes ahead of <b>' + esc(g2.name) + '</b>' : ''); }
+      var ga = R.qualified[x.rank - 2];
+      var gd = x.golf.total - ga.golf.total;
+      return gd <= 0 ? 'Tied with <b>' + esc(ga.name) + '</b> (' + ordinal(ga.rank) + ')' : 'Chasing <b>' + esc(ga.name) + '</b> (' + ordinal(ga.rank) + ') · ' + fmt(gd, 1) + ' stroke' + (gd === 1 ? '' : 's') + ' back';
+    }
     // Individual: the driver just ahead is the one to catch.
     if (!x.rank) return '<span class="sub">Needs ' + fmt(Math.max(0, x.need - x.miles)) + ' more mi to be ranked</span>';
     if (x.rank === 1) { var nx = R.qualified[1]; return '<span class="pill good">Leading</span>' + (nx ? ' · ' + fmt(x.score - nx.score, 1) + ' ahead of <b>' + esc(nx.name) + '</b>' : ''); }
@@ -1044,9 +1154,9 @@ window.fwChalEnsureStyle();
       return '<div class="fw-dcard" data-id="' + esc(x.id) + '"' + (R.ent.teams ? ' data-ind="1"' : '') + '>' +
         '<div class="top"><div>' + (medal(x.rank, true) || (x.rank ? '<span class="rk">' + x.rank + '</span>' : '<span class="rk">–</span>')) + '</div><div style="min-width:0"><div class="nm">' + esc(x.name) + '</div>' +
         '<div class="sub">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events ' + trendPill(x.mom) + badges(x) + '</div></div>' +
-        '<div class="sc" style="color:' + scoreColor(x.score) + '">' + fmt(x.score, 1) + '</div></div>' +
+        (R.golf ? '<div class="sc" style="color:' + parColor(x.golf.total) + '">' + toPar(x.golf.total) + '</div></div>' : '<div class="sc" style="color:' + scoreColor(x.score) + '">' + fmt(x.score, 1) + '</div></div>') +
         '<div class="opp">' + (h2hTeams ? opponentLine(x, entrant) : opponentLine(x, R.ent.teams ? entrant : x.id)) + '</div>' +
-        '<div class="cost"><div class="lbl">What\'s costing points</div>' + costLines(x, 3) + '</div></div>';
+        (R.golf ? '<div class="cost"><div class="lbl">Card</div>' + golfLines(x) + '</div></div>' : '<div class="cost"><div class="lbl">What\'s costing points</div>' + costLines(x, 3) + '</div></div>');
     }).join('') + '</div>' + (people.length ? '<p class="fw-note">Click a driver for every event, their trend and admin overrides.</p>' : '<div class="fw-card"><p class="fw-empty">No driving with a driver assigned in this challenge yet. If your trucks don\'t use driver ID, switch "Score by" to Vehicle on the Scoring &amp; teams tab.</p></div>');
   }
   function leagueCurrent() {
@@ -1190,13 +1300,14 @@ window.fwChalEnsureStyle();
       '</div>' +
       (d.type !== 'bracket' ? '<div class="fw-bar" style="margin-top:8px"><button type="button" class="sm" data-act="quick" data-arg="week">This week</button><button type="button" class="sm" data-act="quick" data-arg="month">This month</button><button type="button" class="sm" data-act="quick" data-arg="quarter">This quarter</button><button type="button" class="sm" data-act="quick" data-arg="8w">8-week season</button></div>' :
         '<p class="fw-note">The end date is set by the bracket: one round per round length, until one is left.</p>') +
+      (d.type === 'golf' ? '<p class="fw-note">Golf: par 0, each event +1, clean driving earns birdies (−1), lowest wins. The 3-month items are set on the Scoring &amp; teams tab.</p>' : '') +
       (d.type === 'teams' || ((d.type === 'h2h' || d.type === 'bracket') && d.who === 'teams') ? '<p class="fw-note">Teams come from the Scoring &amp; teams tab (' + S.settings.teams.length + ' set up).</p>' : '') +
       (locked ? '<p class="fw-note">' + d.entrants.length + ' entrants are locked in (seeded from the scores just before the start). <button type="button" class="sm" data-act="redraw">Redraw entrants</button></p>' :
         (d.type === 'h2h' || d.type === 'bracket') ? '<p class="fw-note">Entrants are drawn and seeded automatically when the challenge starts, from the scores just before it.</p>' : '') +
       '</div>' +
       '<div class="fw-card"><h2>Prizes</h2><p class="fw-note" style="margin:-6px 0 10px">What can be won, and how. Drivers see these and who is trending toward each one.</p><div id="e-prizes">' +
       d.prizes.map(function (p, i) {
-        return '<div class="fw-prow" data-i="' + i + '"><select data-pk>' + Object.keys(PRIZE_KINDS).map(function (k) { return '<option value="' + k + '"' + (p.kind === k ? ' selected' : '') + '>' + PRIZE_KINDS[k] + '</option>'; }).join('') + '</select>' +
+        return '<div class="fw-prow" data-i="' + i + '"><select data-pk>' + Object.keys(PRIZE_KINDS).filter(function (k) { return d.type !== 'golf' || k === 'place' || k === 'clean' || k === p.kind; }).map(function (k) { return '<option value="' + k + '"' + (p.kind === k ? ' selected' : '') + '>' + PRIZE_KINDS[k] + '</option>'; }).join('') + '</select>' +
           '<input type="number" data-pv min="1" value="' + esc(p.value || '') + '" placeholder="' + (p.kind === 'threshold' ? 'score' : 'place') + '"' + (p.kind === 'place' || p.kind === 'threshold' ? '' : ' disabled') + '>' +
           '<input data-pt value="' + esc(p.text || '') + '" placeholder="Prize, e.g. $100 gift card, paid day off, parking spot">' +
           '<button type="button" class="sm danger" data-act="pdel" data-arg="' + i + '">Remove</button></div>';
@@ -1249,6 +1360,10 @@ window.fwChalEnsureStyle();
       '<label>Bonus points<select id="s-bon"><option value="1">On</option><option value="0">Off</option></select></label>' +
       '<label>Clean miles in a row per point<input type="number" id="s-bmi" min="5" value="' + (s.bonusMiles || 50) + '"></label>' +
       '<label>Most bonus points (weekly average)<input type="number" id="s-bcap" min="1" value="' + (s.bonusCapWeek || 10) + '"></label></div>' +
+      '<h2 style="margin-top:18px">Golf: items locked for 3 months</h2><div class="fw-rules" id="s-sticky" style="max-height:200px;overflow:auto">' +
+      meta.rules.filter(function (r) { return r.name; }).sort(function (a, b) { return String(a.name).localeCompare(b.name); }).map(function (r) {
+        return '<div class="r"><input type="checkbox" data-sticky="' + esc(r.id) + '"' + (stickyIds()[r.id] ? ' checked' : '') + '><span>' + esc(r.name) + '</span></div>';
+      }).join('') + '</div><p class="fw-note">Each one stays on a driver\'s golf card for 3 months and birdies can\'t cancel it. Starts as seatbelt, speeding 15+ over and collision rules. If you don\'t see a "15+ over" speeding rule, one needs to be added in MyGeotab.</p>' +
       '<p class="fw-note">+1 per clean stretch (any event starts it over), +1 per clean driving day, +1 at 3 and 5 clean days in a row. Averaged per week and added on top of the score, so a clean driver can go over 100.</p>' +
       '<h2 style="margin-top:18px">Names</h2><div class="fw-bar">' +
       '<label>Leaderboards (MyGeotab + Drive)<select id="s-names"><option value="full">Full names</option><option value="initials">First name + initial</option><option value="anon">Anonymous (Driver 1, 2…)</option></select></label>' +
@@ -1303,13 +1418,13 @@ window.fwChalEnsureStyle();
     var isEntrant = !R.ent.teams || isTeam;
     var d = $('fw-detail');
     d.innerHTML = '<button type="button" class="fw-x" data-act="close">Close</button><h2 style="font-size:18px">' + esc(x.name) + (isTeam ? ' <span class="pill info">team</span>' : '') + '</h2>' +
-      '<div class="fw-hero" style="margin:12px 0">' + ring(x.score) + '<div>' +
+      '<div class="fw-hero" style="margin:12px 0">' + (R.golf && x.golf ? golfRing(x) : ring(x.score)) + '<div>' +
       '<div style="font-size:15px">' + (x.rank ? medal(x.rank, true) + ' Rank <b>' + x.rank + '</b> of ' + list.filter(function (p) { return p.qualified; }).length : 'Not ranked yet (needs ' + fmt(x.need) + ' mi)') + '</div>' +
       '<div class="sub" style="margin-top:4px">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events · ' + arrow(x.delta) + ' vs before</div>' +
       '<div style="margin-top:6px">' + badges(x) + trendPill(x.mom) + '</div><div style="margin-top:6px">' + spark(x.series, 160, 34) + '</div></div></div>' +
       (isTeam ? '<h2>Team members</h2>' + boardTable(R.indiv.filter(function (p) { return R.ent.teamOf[p.id] === x.id; }), 'full', null, { compact: true, ind: true }) : focusHtml(x)) +
       (R.def.excluded.indexOf(x.id) >= 0 ? '<p><span class="pill bad">Taken out of this challenge</span></p>' : '') +
-      ruleBars(x) + '<h2 style="margin-top:16px">Latest events</h2>' + eventsTable(x.events.slice(0, 25), canOverride && !isTeam) +
+      (R.golf && x.golf ? golfCard(x) : ruleBars(x)) + '<h2 style="margin-top:16px">Latest events</h2>' + eventsTable(x.events.slice(0, 25), canOverride && !isTeam) +
       overridePanel(x, isEntrant);
     d.hidden = false;
   }
@@ -1327,7 +1442,7 @@ window.fwChalEnsureStyle();
         if (R.bracket && !R.bracket.champion && N <= 2) txt = R.bracket.eliminated[me] ? 'You\'re out of the bracket.' : 'You\'re still in. Keep winning rounds.';
         else if (!pos) txt = 'Drive enough miles to get ranked.';
         else if (pos <= N) txt = pos === N ? 'You\'re holding it right now (' + ordinal(pos) + ').' : 'You\'re ahead of it at ' + ordinal(pos) + '.';
-        else txt = 'You\'re ' + ordinal(pos) + '. ' + (h && my && h.val != null && my.score != null && !R.h2h && !R.bracket ? fmt(h.val - my.score, 1) + ' points behind ' + ordinal(N) + '.' : ordinal(N) + ' is ' + esc(nameFor(h && h.id, S.settings.names, me)) + '.');
+        else txt = 'You\'re ' + ordinal(pos) + '. ' + (R.golf && h && my && my.golf ? fmt(my.golf.total - h.val, 1) + ' strokes behind ' + ordinal(N) + '.' : h && my && h.val != null && my.score != null && !R.h2h && !R.bracket ? fmt(h.val - my.score, 1) + ' points behind ' + ordinal(N) + '.' : ordinal(N) + ' is ' + esc(nameFor(h && h.id, S.settings.names, me)) + '.');
       } else if (pz.kind === 'threshold') {
         var X = +pz.value || 95;
         txt = !my || my.score == null ? 'Drive enough miles to get a score.' : my.score >= X ? 'On track: ' + fmt(my.score, 1) + ' (need ' + X + ').' : fmt(X - my.score, 1) + ' points to go (you\'re at ' + fmt(my.score, 1) + ').';
@@ -1376,6 +1491,15 @@ window.fwChalEnsureStyle();
           '<div class="sub">You\'re not on a team in this challenge.</div>') + '</div></div></div>';
     }
     var x = R.list.find(function (p) { return p.id === me; });
+    if (R.golf) {
+      if (!x) return '<div class="fw-card"><p class="fw-empty">No driving found for you in this challenge yet.</p></div>';
+      var g = x.golf;
+      return '<div class="fw-card"><div class="fw-hero">' + golfRing(x) + '<div style="flex:1;min-width:220px">' +
+        '<div style="font-size:18px;font-weight:650">' + (x.rank ? medal(x.rank, true) + ' You are #' + x.rank + ' of ' + R.qualified.length : 'Drive ' + fmt(Math.max(0, x.need - x.miles)) + ' more miles to get ranked') + '</div>' +
+        '<div class="sub" style="margin-top:4px">' + g.strokes + ' strokes · ' + fmt(g.birdies) + ' birdies' + (g.locked ? ' · ' + g.locked + ' locked until ' + golfUntil(x) : '') + ' · ' + fmt(x.miles) + ' mi</div>' +
+        (nextBonus(x) && nextBonus(x).indexOf('More bonus') === 0 ? '<div style="margin-top:6px;color:var(--good);font-weight:600">' + esc(nextBonus(x).replace('More bonus', 'Next birdie')) + '</div>' : '') +
+        '</div></div></div>';
+    }
     return x ? '<div class="fw-card"><div class="fw-hero">' + ring(x.score) + '<div style="flex:1;min-width:220px">' +
       '<div style="font-size:18px;font-weight:650">' + (x.rank ? medal(x.rank, true) + ' You are #' + x.rank + ' of ' + R.qualified.length : 'Drive ' + fmt(Math.max(0, x.need - x.miles)) + ' more miles to get ranked') + '</div>' +
       '<div class="sub" style="margin-top:4px">' + fmt(x.miles) + ' mi · ' + x.events.length + ' events · ' + arrow(x.delta) + ' from before</div>' +
@@ -1386,7 +1510,7 @@ window.fwChalEnsureStyle();
     if (R.upcoming) return banner() + '<div class="fw-card"><h2>Starts ' + niceDay(R.start) + '</h2><p class="sub">' + TYPES[R.def.type].desc + '</p></div>' + (R.def.prizes.length ? '<div class="fw-card"><h2>Up for grabs</h2><ul>' + R.def.prizes.map(function (p) { return '<li><b>' + esc(p.text) + '</b>: ' + esc(prizeTitle(R.def, p)) + '</li>'; }).join('') + '</ul></div>' : '');
     var me = myEntrant(), myInd = R.indiv.find(function (x) { return x.id === meId; });
     var myRow = R.list.find(function (x) { return x.id === me; });
-    var trend = myInd ? '<div class="fw-card"><h2>My trend</h2><div class="fw-hero" style="gap:16px">' + spark(myInd.series, 260, 60) + '<div class="sub">' +
+    var trend = myInd && R.golf ? '<div class="fw-card">' + focusHtml(myInd) + golfCard(myInd) + '</div>' : myInd ? '<div class="fw-card"><h2>My trend</h2><div class="fw-hero" style="gap:16px">' + spark(myInd.series, 260, 60) + '<div class="sub">' +
       R.rounds.filter(function (r) { return r.status !== 'next'; }).map(function (r, k) { return shortDay(r.start) + ': <b style="color:' + scoreColor(myInd.series[k]) + '">' + fmt(myInd.series[k], 1) + '</b>'; }).join(' · ') +
       '<div style="margin-top:4px">' + trendPill(myInd.mom) + ' ' + (myInd.mom == null ? '' : myInd.mom >= 2 ? 'Your last 7 days are better than your average. Nice.' : myInd.mom <= -2 ? 'Your last 7 days slipped. Check your focus below.' : 'Holding steady.') + '</div></div></div>' +
       focusHtml(myInd) + ruleBars(myInd) + '</div>' : '';
@@ -1395,7 +1519,7 @@ window.fwChalEnsureStyle();
     else if (R.def.type === 'bracket') board = bracketHtml(S.settings.names, me, false);
     else {
       var top = R.qualified.slice(0, 10); if (myRow && myRow.qualified && top.indexOf(myRow) < 0) top = top.concat([myRow]);
-      board = '<div class="fw-card"><h2>' + (R.ent.teams ? 'Team standings' : 'Top drivers') + '</h2>' + podium(R.list, S.settings.names, me, false) + boardTable(top, S.settings.names, me, { compact: true }) + '</div>';
+      board = '<div class="fw-card"><h2>' + (R.ent.teams ? 'Team standings' : R.golf ? 'Leaderboard' : 'Top drivers') + '</h2>' + podium(R.list, S.settings.names, me, false) + boardTable(top, S.settings.names, me, { compact: true }) + '</div>';
     }
     return banner() + driverTop(me, myInd) + prizeRaceMe(me) + trend + board +
       (myInd ? '<div class="fw-card"><h2>My latest events</h2>' + eventsTable(myInd.events.slice(0, 10)) + '</div>' : '');
@@ -1417,7 +1541,7 @@ window.fwChalEnsureStyle();
     else body = podium(R.list, mode, null, false) + '<div class="fw-card">' + boardTable(R.qualified.slice(3, 13), mode, null, { compact: true }) + '</div>';
     var prizes = R.prizes && R.prizes.length ? '<div class="fw-card"><h2>Prize race</h2>' + prizeCardsCompact(mode) + '</div>' : '';
     $('fw-screen').innerHTML = '<button type="button" class="fw-x" data-act="exitbig">Exit</button><h1>' + esc(R.def.name) + '</h1>' +
-      '<p class="sub">' + TYPES[R.def.type].label + ' · updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + (R.avg != null ? ' · average ' + fmt(R.avg, 1) : '') + '</p>' + body + prizes;
+      '<p class="sub">' + TYPES[R.def.type].label + ' · updated ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + (R.golf && R.golfAvg != null ? ' · field ' + toPar(R.golfAvg) : R.avg != null ? ' · average ' + fmt(R.avg, 1) : '') + '</p>' + body + prizes;
   }
   function prizeCardsCompact(mode) {
     return '<div class="fw-prizes">' + R.prizes.map(function (P) {
@@ -1459,6 +1583,10 @@ window.fwChalEnsureStyle();
       rows.push([x.rank || '', x.name, x.score, x.delta, x.mom, Math.round(x.miles), x.events.length, x.rate.toFixed(2), x.badges.map(function (b) { return b[1]; }).join('; ')]
         .concat(x.byRule.map(function (r) { return r.count; })).concat(x.series));
     });
+    if (R.golf) {
+      rows.push([], ['GOLF LEADERBOARD (par 0, lowest wins)'], ['Pos', 'Driver', 'To par', 'Strokes', 'Birdies', 'Locked (3 months)', 'Locked until', 'Miles']);
+      R.list.forEach(function (x) { var g = x.golf; rows.push([x.rank || '', x.name, toPar(g.total), g.strokes, g.birdies, g.locked, g.until ? ymd(g.until) : '', Math.round(x.miles)]); });
+    }
     if (R.ent.teams) {
       rows.push([], ['DRIVERS'], ['Rank', 'Driver', 'Team', 'Score', 'Miles', 'Events']);
       R.indiv.forEach(function (x) { rows.push([x.rank || '', x.name, R.ent.name(R.ent.teamOf[x.id]) || '', x.score, Math.round(x.miles), x.events.length]); });
@@ -1557,6 +1685,7 @@ window.fwChalEnsureStyle();
     if (!R) return;
     if (R.upcoming) { v.innerHTML = banner() + '<div class="fw-card"><h2>This challenge starts ' + niceDay(R.start) + '</h2><p class="sub">' + TYPES[R.def.type].desc + '</p></div>' + (tab === 'prizes' ? '' : ''); return; }
     if (tab === 'schedule' && !R.h2h) tab = 'standings';
+    if (tab === 'trends' && R.golf) tab = 'standings';
     v.innerHTML = tab === 'overrides' ? viewOverrides() : tab === 'schedule' ? viewSchedule() : tab === 'trends' ? viewTrends() : tab === 'prizes' ? viewPrizes() : tab === 'attn' ? viewAttn() : tab === 'drivers' ? viewDrivers() : viewStandings();
   }
   async function refresh(quiet) {
@@ -1727,6 +1856,7 @@ window.fwChalEnsureStyle();
         if (canOverride) s.overrideWho = $('s-ovwho').value;
         s.scoreBy = $('s-by').value; s.names = $('s-names').value; s.screenNames = $('s-snames').value;
         s.penalty = Math.max(1, +$('s-pen').value || 20); s.minMilesWeek = Math.max(0, +$('s-min').value || 0);
+        s.stickyRules = Array.prototype.filter.call(document.querySelectorAll('#s-sticky input[data-sticky]'), function (c) { return c.checked; }).map(function (c) { return c.dataset.sticky; });
         s.bonusOn = $('s-bon').value === '1'; s.bonusMiles = Math.max(5, +$('s-bmi').value || 50); s.bonusCapWeek = Math.max(1, +$('s-bcap').value || 10);
         s.rules = rules; s.teams = clone(teamDraft);
         if (byChanged) { s.teams.forEach(function (tm) { tm.members = []; }); teamDraft = null; }
@@ -1760,7 +1890,7 @@ window.fwChalEnsureStyle();
   // ---------- MyGeotab / Geotab Drive add-in lifecycle ----------
   window.geotab = window.geotab || {};
   window.geotab.addin = window.geotab.addin || {};
-  var BUILD = '2026-12-07d';
+  var BUILD = '2026-12-07e';
   var gotInit = false;
   function detectDrive(a, state) {
     try {
